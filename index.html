@@ -1,0 +1,2844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VIGNAN's Library Management System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --navy: #1a2244;
+            --navy-light: #2c3e7a;
+            --gold: #c9a84c;
+            --gold-light: #f0d080;
+            --cream: #faf8f3;
+            --red: #c0392b;
+            --green: #1e7a4a;
+            --bg: #f0ede6;
+            --card: #ffffff;
+            --text: #1a1a2e;
+            --muted: #7a7a8c;
+        }
+
+        /* ===== LOADING SCREEN ===== */
+        #loadingScreen {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: linear-gradient(135deg, #0d1b3e 0%, #1a2244 55%, #2c1810 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0;
+            transition: opacity 0.6s ease, visibility 0.6s ease;
+        }
+        #loadingScreen.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        /* Book stack animation */
+        .book-loader {
+            position: relative;
+            width: 120px;
+            height: 90px;
+            margin-bottom: 36px;
+        }
+
+        .bl-book {
+            position: absolute;
+            bottom: 0;
+            border-radius: 3px 6px 6px 3px;
+            transform-origin: bottom center;
+            animation: bookFloat 2.4s ease-in-out infinite;
+        }
+
+        /* Book spines */
+        .bl-book::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 8px;
+            background: rgba(0,0,0,0.25);
+            border-radius: 3px 0 0 3px;
+        }
+
+        /* Pages edge */
+        .bl-book::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 3px;
+            bottom: 3px;
+            width: 4px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 0 2px 2px 0;
+        }
+
+        .bl-b1 {
+            left: 0; width: 68px; height: 16px;
+            background: linear-gradient(90deg, #c9a84c, #e8c068);
+            animation-delay: 0s;
+        }
+        .bl-b2 {
+            left: 8px; width: 60px; height: 16px;
+            background: linear-gradient(90deg, #2c3e7a, #3d56a8);
+            bottom: 18px;
+            animation-delay: 0.3s;
+        }
+        .bl-b3 {
+            left: 4px; width: 64px; height: 16px;
+            background: linear-gradient(90deg, #1e7a4a, #28a862);
+            bottom: 36px;
+            animation-delay: 0.6s;
+        }
+        .bl-b4 {
+            left: 10px; width: 58px; height: 16px;
+            background: linear-gradient(90deg, #7b1fa2, #ab47bc);
+            bottom: 54px;
+            animation-delay: 0.9s;
+        }
+        .bl-b5 {
+            left: 2px; width: 70px; height: 16px;
+            background: linear-gradient(90deg, #c0392b, #e74c3c);
+            bottom: 72px;
+            animation-delay: 1.2s;
+        }
+
+        @keyframes bookFloat {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            20% { transform: translateY(-6px) rotate(-1.5deg); }
+            50% { transform: translateY(-10px) rotate(1deg); }
+            80% { transform: translateY(-4px) rotate(-0.5deg); }
+        }
+
+        /* Floating particles */
+        .bl-particles {
+            position: absolute;
+            inset: -40px;
+            pointer-events: none;
+        }
+        .bl-dot {
+            position: absolute;
+            width: 4px; height: 4px;
+            border-radius: 50%;
+            background: rgba(201,168,76,0.5);
+            animation: particleDrift linear infinite;
+        }
+        .bl-dot:nth-child(1)  { left: 20%; top: 80%; animation-duration: 3.2s; animation-delay: 0s; }
+        .bl-dot:nth-child(2)  { left: 70%; top: 70%; animation-duration: 2.8s; animation-delay: 0.5s; width:3px; height:3px; }
+        .bl-dot:nth-child(3)  { left: 45%; top: 90%; animation-duration: 3.5s; animation-delay: 1s; background: rgba(255,255,255,0.3); }
+        .bl-dot:nth-child(4)  { left: 85%; top: 75%; animation-duration: 2.6s; animation-delay: 1.5s; width:5px; height:5px; }
+        .bl-dot:nth-child(5)  { left: 10%; top: 60%; animation-duration: 4s;   animation-delay: 0.8s; }
+        .bl-dot:nth-child(6)  { left: 55%; top: 85%; animation-duration: 3s;   animation-delay: 2s; background: rgba(201,168,76,0.3); }
+
+        @keyframes particleDrift {
+            0%   { transform: translateY(0) scale(1); opacity: 0.7; }
+            100% { transform: translateY(-120px) scale(0.3); opacity: 0; }
+        }
+
+        .loading-quote {
+            font-family: 'Playfair Display', serif;
+            font-size: 20px;
+            color: var(--gold-light);
+            text-align: center;
+            letter-spacing: 0.3px;
+            line-height: 1.5;
+            max-width: 320px;
+            margin-bottom: 6px;
+            animation: quoteFade 1s ease forwards;
+        }
+        .loading-sub {
+            font-family: 'DM Sans', sans-serif;
+            font-size: 11px;
+            color: rgba(255,255,255,0.3);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 40px;
+            animation: quoteFade 1s ease 0.3s forwards;
+            opacity: 0;
+        }
+        @keyframes quoteFade {
+            from { opacity: 0; transform: translateY(8px); }
+            to   { opacity: 1; transform: none; }
+        }
+
+        /* Thin progress bar */
+        .loading-bar-wrap {
+            width: 200px;
+            height: 2px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .loading-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--gold), var(--gold-light));
+            border-radius: 2px;
+            animation: barFill 1.8s ease forwards;
+        }
+        @keyframes barFill {
+            from { width: 0%; }
+            to   { width: 100%; }
+        }
+
+        /* SVG icon utility */
+        .icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .icon svg {
+            display: block;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        /* ===== LOGIN PAGE ===== */
+        .login-page {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0d1b3e 0%, #1a2244 50%, #2c1810 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-page::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: url("https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=1600") center/cover no-repeat;
+            opacity: 0.15;
+        }
+
+        .login-page::after {
+            display: none;
+        }
+
+        .login-card {
+            position: relative;
+            z-index: 1;
+            width: 420px;
+            background: rgba(255,255,255,0.07);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(201,168,76,0.3);
+            border-radius: 20px;
+            padding: 45px 40px;
+            box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+        }
+
+        .login-brand {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .login-brand .logo-icon {
+            font-size: 40px;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .login-brand h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 22px;
+            color: var(--gold-light);
+            letter-spacing: 0.5px;
+        }
+
+        .login-brand p {
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            margin-top: 4px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        /* Role selector */
+        .role-selector {
+            display: flex;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 4px;
+            margin-bottom: 22px;
+            border: 1px solid rgba(201,168,76,0.2);
+        }
+
+        .role-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            background: transparent;
+            color: rgba(255,255,255,0.5);
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .role-btn.active {
+            background: linear-gradient(135deg, var(--gold), #a07830);
+            color: white;
+            box-shadow: 0 4px 15px rgba(201,168,76,0.4);
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 13px 16px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            color: white;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input::placeholder { color: rgba(255,255,255,0.4); }
+        .form-group input:focus, .form-group select:focus {
+            border-color: var(--gold);
+            background: rgba(255,255,255,0.15);
+        }
+
+        .form-group select option { background: #1a2244; color: white; }
+
+        .auth-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, var(--navy-light), #1a2244);
+            border: 1px solid var(--gold);
+            color: var(--gold-light);
+            border-radius: 10px;
+            font-family: 'Playfair Display', serif;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 6px;
+            letter-spacing: 1px;
+        }
+
+        .auth-btn:hover {
+            background: linear-gradient(135deg, var(--gold), #a07830);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(201,168,76,0.4);
+        }
+
+        .msg { font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
+        .err { color: #ff7b7b; }
+        .suc { color: #7bff9e; }
+
+        .switch-link {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 13px;
+            color: rgba(255,255,255,0.5);
+            cursor: pointer;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.2s;
+        }
+
+        .switch-link:hover { background: rgba(255,255,255,0.07); color: var(--gold-light); }
+        .switch-link span { color: var(--gold-light); font-weight: 600; }
+
+        .demo-hint {
+            text-align: center;
+            margin-top: 14px;
+            font-size: 11px;
+            color: rgba(255,255,255,0.3);
+        }
+
+        /* ===== MAIN APP ===== */
+        .app { display: none; min-height: 100vh; }
+
+        /* TOP NAV */
+        .topnav {
+            background: linear-gradient(90deg, var(--navy) 0%, var(--navy-light) 100%);
+            padding: 0 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 64px;
+            box-shadow: 0 4px 20px rgba(26,34,68,0.4);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .topnav .brand {
+            font-family: 'Playfair Display', serif;
+            color: var(--gold-light);
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 4px;
+        }
+
+        .nav-tab {
+            padding: 8px 18px;
+            border: none;
+            background: transparent;
+            color: rgba(255,255,255,0.6);
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .nav-tab:hover { background: rgba(255,255,255,0.1); color: white; }
+        .nav-tab.active {
+            background: var(--gold);
+            color: var(--navy);
+            font-weight: 600;
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-badge {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(201,168,76,0.3);
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 13px;
+            color: var(--gold-light);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .logout-btn {
+            padding: 8px 16px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-family: 'DM Sans', sans-serif;
+            transition: all 0.2s;
+        }
+
+        .logout-btn:hover { background: var(--red); border-color: var(--red); }
+
+        /* PAGE CONTENT */
+        .page { display: none; padding: 30px; animation: fadeIn 0.3s ease; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: none; } }
+
+        .page-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .page-header h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 26px;
+            color: var(--navy);
+        }
+
+        .page-header p { color: var(--muted); font-size: 14px; }
+
+        /* SEARCH BAR */
+        .search-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 24px;
+            background: white;
+            border-radius: 12px;
+            padding: 12px 16px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            border: 1px solid #e8e4da;
+        }
+
+        .search-bar input, .search-bar select {
+            flex: 1;
+            border: 1px solid #e0ddd5;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            outline: none;
+            background: var(--cream);
+            transition: border-color 0.2s;
+        }
+
+        .search-bar input:focus, .search-bar select:focus { border-color: var(--navy-light); }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary { background: var(--navy-light); color: white; }
+        .btn-primary:hover { background: var(--navy); transform: translateY(-1px); }
+        .btn-gold { background: var(--gold); color: var(--navy); }
+        .btn-gold:hover { background: #b8973e; transform: translateY(-1px); }
+        .btn-danger { background: var(--red); color: white; }
+        .btn-danger:hover { background: #a93226; }
+        .btn-success { background: var(--green); color: white; }
+        .btn-success:hover { background: #166038; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid #ddd;
+            color: var(--text);
+        }
+        .btn-outline:hover { border-color: var(--navy-light); color: var(--navy-light); }
+
+        /* BOOK GRID */
+        .books-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+            gap: 20px;
+        }
+
+        .book-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+            border: 1px solid #e8e4da;
+        }
+
+        .book-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 12px 30px rgba(26,34,68,0.2);
+            border-color: var(--gold);
+        }
+
+        .book-card .cover-wrap {
+            position: relative;
+            background: var(--cream);
+        }
+
+        .book-card img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .book-card .info { padding: 12px; }
+        .book-card h3 { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; line-height: 1.3; }
+        .book-card .author { font-size: 11px; color: var(--muted); }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 600;
+            margin-top: 8px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .badge-avail { background: #d4f5e2; color: #0f5c30; }
+        .badge-taken { background: #fde8e8; color: #7a1515; }
+        .badge-genre { background: #e8eaf6; color: #303f9f; font-size: 10px; }
+
+        /* POPUP */
+        .overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(10,15,40,0.7);
+            backdrop-filter: blur(6px);
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .overlay.open { display: flex; }
+
+        .modal {
+            background: white;
+            border-radius: 16px;
+            width: 480px;
+            max-width: 95vw;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 30px 80px rgba(0,0,0,0.4);
+            position: relative;
+            animation: popIn 0.25s ease;
+        }
+
+        @keyframes popIn { from { opacity:0; transform: scale(0.9); } to { opacity:1; transform: none; } }
+
+        .modal-header {
+            background: linear-gradient(135deg, var(--navy), var(--navy-light));
+            padding: 20px 24px;
+            border-radius: 16px 16px 0 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-header h3 {
+            font-family: 'Playfair Display', serif;
+            color: var(--gold-light);
+            font-size: 18px;
+        }
+
+        .close-btn {
+            background: rgba(255,255,255,0.15);
+            border: none;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .close-btn:hover { background: rgba(255,255,255,0.3); }
+
+        .modal-body { padding: 24px; }
+
+        .book-detail { display: flex; gap: 20px; margin-bottom: 20px; }
+        .book-detail img { width: 100px; height: 140px; object-fit: cover; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+
+        .book-detail-info h2 { font-family: 'Playfair Display', serif; font-size: 18px; margin-bottom: 6px; }
+        .book-detail-info .meta { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+        .book-detail-info .desc { font-size: 13px; color: #555; line-height: 1.6; margin-top: 10px; }
+
+        /* TABLES */
+        .data-table {
+            width: 100%;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+            border: 1px solid #e8e4da;
+        }
+
+        .data-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table thead {
+            background: linear-gradient(90deg, var(--navy), var(--navy-light));
+            color: white;
+        }
+
+        .data-table th {
+            padding: 14px 16px;
+            text-align: left;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+
+        .data-table td {
+            padding: 13px 16px;
+            font-size: 13px;
+            border-bottom: 1px solid #f0ede6;
+            vertical-align: middle;
+        }
+
+        .data-table tr:last-child td { border-bottom: none; }
+        .data-table tr:hover td { background: #faf8f3; }
+
+        /* STATS CARDS */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+            border: 1px solid #e8e4da;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .stat-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+        }
+
+        .stat-icon.blue { background: #e8eaf6; }
+        .stat-icon.green { background: #d4f5e2; }
+        .stat-icon.red { background: #fde8e8; }
+        .stat-icon.gold { background: #fef8e4; }
+
+        .stat-card h3 { font-size: 26px; font-weight: 700; color: var(--navy); }
+        .stat-card p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+        /* FORM INSIDE MODAL */
+        .form-row { margin-bottom: 14px; }
+        .form-row label { display: block; font-size: 12px; font-weight: 600; color: var(--navy); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .form-row input, .form-row select, .form-row textarea {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            outline: none;
+            background: var(--cream);
+            transition: border-color 0.2s;
+        }
+        .form-row input:focus, .form-row select:focus, .form-row textarea:focus { border-color: var(--navy-light); }
+        .form-row textarea { resize: vertical; min-height: 80px; }
+
+        .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+        .no-data { text-align: center; padding: 50px; color: var(--muted); font-size: 16px; }
+
+        /* TOAST */
+        .toast-wrap { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+
+        .toast {
+            padding: 12px 20px;
+            border-radius: 10px;
+            color: white;
+            font-size: 14px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            animation: slideIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 220px;
+        }
+
+        @keyframes slideIn { from { transform: translateX(100%); opacity:0; } to { transform: none; opacity:1; } }
+        .toast.success { background: var(--green); }
+        .toast.error { background: var(--red); }
+        .toast.info { background: var(--navy-light); }
+
+        /* Borrowed indicator on book card */
+        .borrowed-overlay {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: var(--gold);
+            color: var(--navy);
+            font-size: 9px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Genre filter tabs */
+        .genre-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .genre-tab {
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid #ddd;
+            background: white;
+            font-size: 12px;
+            cursor: pointer;
+            font-family: 'DM Sans', sans-serif;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .genre-tab.active {
+            background: var(--navy-light);
+            color: white;
+            border-color: var(--navy-light);
+        }
+
+        .section-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 18px;
+            color: var(--navy);
+            margin-bottom: 14px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid var(--gold);
+            display: inline-block;
+        }
+
+        /* ===== STUDENT DASHBOARD ===== */
+        .dash-stat-card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.07);
+            border: 1px solid #e8e4da;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .dash-stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.13);
+        }
+        .dash-stat-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            flex-shrink: 0;
+        }
+        .dash-stat-icon.navy  { background: linear-gradient(135deg,#1a2244,#2c3e7a); }
+        .dash-stat-icon.green { background: linear-gradient(135deg,#1e7a4a,#28a25e); }
+        .dash-stat-icon.gold  { background: linear-gradient(135deg,#c9a84c,#e8c068); }
+        .dash-stat-icon.red   { background: linear-gradient(135deg,#c0392b,#e74c3c); }
+        .dash-stat-icon.purple{ background: linear-gradient(135deg,#7b1fa2,#ab47bc); }
+        .dash-stat-number { font-size: 32px; font-weight: 700; color: var(--navy); line-height: 1; font-family: 'Playfair Display', serif; }
+        .dash-stat-label  { font-size: 13px; color: var(--muted); margin-top: 4px; }
+        .dash-stat-sub    { font-size: 11px; color: var(--green); margin-top: 6px; font-weight: 600; }
+
+        /* Updates */
+        .updates-list { display: flex; flex-direction: column; gap: 12px; }
+        .update-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+            background: white;
+            border-radius: 12px;
+            padding: 16px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            border-left: 4px solid transparent;
+        }
+        .update-card.update-info    { border-left-color: var(--navy-light); }
+        .update-card.update-warning { border-left-color: #e67e22; background: #fffdf7; }
+        .update-card.update-success { border-left-color: var(--green); background: #f8fff9; }
+        .update-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+        .update-title { font-size: 14px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+        .update-text  { font-size: 13px; color: #555; line-height: 1.6; }
+        .update-meta  { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+        /* eBooks Grid */
+        .ebooks-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        .ebook-card {
+            background: white;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+            border: 1px solid #e8e4da;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .ebook-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 28px rgba(0,0,0,0.14);
+        }
+        .ebook-cover {
+            height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .ebook-cover::after {
+            content: 'COMING SOON';
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            font-size: 8px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            padding: 2px 7px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.35);
+        }
+        .ebook-icon { font-size: 36px; }
+        .ebook-info { padding: 14px; }
+        .ebook-title  { font-size: 13px; font-weight: 700; color: var(--navy); line-height: 1.3; margin-bottom: 4px; }
+        .ebook-author { font-size: 11px; color: var(--muted); }
+        .ebook-coming { font-size: 11px; color: var(--gold); font-weight: 700; margin-top: 8px; display: flex; align-items: center; gap: 4px; }
+
+        /* FOOTER */
+        .uni-footer {
+            background: linear-gradient(135deg, #0d1b3e 0%, #1a2244 60%, #2c1810 100%);
+            color: rgba(255,255,255,0.85);
+            padding: 40px 30px 20px;
+            margin-top: 40px;
+            border-top: 3px solid var(--gold);
+        }
+
+        .footer-inner {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 36px;
+        }
+
+        .footer-brand h2 {
+            font-family: 'Playfair Display', serif;
+            color: var(--gold-light);
+            font-size: 20px;
+            margin-bottom: 6px;
+        }
+
+        .footer-brand p {
+            font-size: 13px;
+            color: rgba(255,255,255,0.55);
+            line-height: 1.7;
+            margin-top: 8px;
+        }
+
+        .footer-brand .accred {
+            margin-top: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .accred-badge {
+            background: rgba(201,168,76,0.15);
+            border: 1px solid rgba(201,168,76,0.4);
+            color: var(--gold-light);
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 20px;
+            letter-spacing: 0.5px;
+        }
+
+        .footer-col h4 {
+            font-family: 'Playfair Display', serif;
+            color: var(--gold-light);
+            font-size: 14px;
+            margin-bottom: 12px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(201,168,76,0.3);
+        }
+
+        .footer-col ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .footer-col ul li {
+            font-size: 12px;
+            color: rgba(255,255,255,0.6);
+            padding: 4px 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            line-height: 1.5;
+        }
+
+        .footer-col ul li span { flex-shrink: 0; }
+
+        .footer-bottom {
+            max-width: 1100px;
+            margin: 24px auto 0;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 11px;
+            color: rgba(255,255,255,0.35);
+        }
+
+        @media (max-width: 700px) {
+            .footer-inner { grid-template-columns: 1fr; }
+            .footer-bottom { flex-direction: column; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ============ LOADING SCREEN ============ -->
+<div id="loadingScreen">
+    <div class="book-loader">
+        <div class="bl-particles">
+            <div class="bl-dot"></div><div class="bl-dot"></div>
+            <div class="bl-dot"></div><div class="bl-dot"></div>
+            <div class="bl-dot"></div><div class="bl-dot"></div>
+        </div>
+        <div class="bl-book bl-b1"></div>
+        <div class="bl-book bl-b2"></div>
+        <div class="bl-book bl-b3"></div>
+        <div class="bl-book bl-b4"></div>
+        <div class="bl-book bl-b5"></div>
+    </div>
+    <div class="loading-quote">"Great minds take a moment to load."</div>
+    <div class="loading-sub">VIGNAN's Library Management System</div>
+    <div class="loading-bar-wrap">
+        <div class="loading-bar-fill"></div>
+    </div>
+</div>
+
+<!-- ============ LOGIN PAGE ============ -->
+<div class="login-page" id="loginPage">
+    <div class="login-card">
+        <div class="login-brand">
+            <span class="logo-icon icon" style="color:var(--gold-light);"><?xml version="1.0"?><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+            <h1>VIGNAN's NTR Library</h1>
+            <p>Management System</p>
+        </div>
+
+        <!-- Role Selector -->
+        <div class="role-selector">
+            <button class="role-btn active" id="roleAdmin" onclick="setRole('admin')"><span class="icon" style="width:16px;height:16px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span> Admin</button>
+            <button class="role-btn" id="roleStudent" onclick="setRole('student')"><span class="icon" style="width:16px;height:16px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 8.5 12 15 2 8.5 12 2"/><line x1="12" y1="15" x2="12" y2="22"/><polyline points="19 11.5 19 18 12 22 5 18 5 11.5"/></svg></span> Student</button>
+        </div>
+
+        <div id="formTitleBar" style="color:var(--gold-light);font-size:13px;margin-bottom:14px;text-align:center;letter-spacing:1px;text-transform:uppercase;">Login</div>
+
+        <div class="form-group">
+            <input type="text" id="uname" placeholder="Username">
+        </div>
+        <div class="form-group">
+            <input type="password" id="upass" placeholder="Password">
+        </div>
+        <!-- Signup only fields -->
+        <div id="signupExtra" style="display:none;">
+            <div class="form-group">
+                <input type="password" id="uconfirm" placeholder="Confirm Password">
+            </div>
+            <div class="form-group">
+                <input type="text" id="ufullName" placeholder="Full Name">
+            </div>
+            <div class="form-group">
+                <input type="email" id="uemail" placeholder="Email">
+            </div>
+            <div class="form-group">
+                <input type="text" id="ustudentId" placeholder="Student ID (e.g. 2f41fa04444)">
+            </div>
+            <div class="form-group">
+                <input type="tel" id="uphone" placeholder="Phone Number" maxlength="15">
+            </div>
+            <div class="form-group">
+                <select id="udept">
+                    <option value="">Select Department</option>
+                    <option>CSE</option><option>IT</option><option>ECE</option>
+                    <option>Mec</option><option>Civil Engg.</option><option>EEE</option>
+                    <option>MBA</option><option>MCA</option><option>Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <select id="uyear">
+                    <option value="">Select Year / Semester</option>
+                    <option>1st Year</option><option>2nd Year</option><option>3rd Year</option>
+                    <option>4th Year</option><option>PG - 1st Year</option><option>PG - 2nd Year</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="msg err" id="loginErr"></div>
+        <div class="msg suc" id="loginSuc"></div>
+
+        <button class="auth-btn" onclick="handleAuth()" id="authMainBtn">Login</button>
+
+        <div class="switch-link" id="switchLink" onclick="toggleSignup()">
+            <span id="switchTxt">Don't have an account? Sign Up</span>
+        </div>
+
+        <div class="demo-hint" id="demoHint" style="display:none;"></div>
+    </div>
+</div>
+
+<!-- ============ MAIN APP ============ -->
+<div class="app" id="appPage">
+    <!-- Top Nav -->
+    <nav class="topnav">
+        <div class="brand"><span class="icon" style="width:22px;height:22px;color:var(--gold-light);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span> VIGNAN's Library</div>
+
+        <div class="nav-tabs" id="navTabs">
+            <!-- Tabs injected by JS -->
+        </div>
+
+        <div class="nav-right">
+            <div class="user-badge" id="userBadge"><span class="icon" style="width:14px;height:14px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span> User</div>
+            <button class="logout-btn" onclick="doLogout()"><span class="icon" style="width:14px;height:14px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span> Logout</button>
+        </div>
+    </nav>
+
+    <!-- ===== STUDENT PAGES ===== -->
+
+    <!-- Student Dashboard -->
+    <div class="page" id="pageDashboard">
+        <div class="page-header">
+            <div>
+                <h2 id="dashWelcome">Welcome back!</h2>
+                <p id="dashDate"></p>
+            </div>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="stats-row" id="dashStatsRow">
+            <!-- injected by JS -->
+        </div>
+
+        <!-- Important Updates -->
+        <div style="margin-bottom:28px;">
+            <div class="section-title"><span class="icon" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>Important Updates</div>
+            <div class="updates-list" id="studentUpdatesList">
+                <!-- injected by JS -->
+            </div>
+        </div>
+
+        <!-- eBooks Coming Soon -->
+        <div style="margin-bottom:28px;">
+            <div class="section-title"><span class="icon" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>eBooks — Coming Soon</div>
+            <div class="ebooks-grid">
+                <div class="ebook-card">
+                    <div class="ebook-cover" style="background:linear-gradient(135deg,#1a2244,#2c3e7a);">
+                        <span class="ebook-icon icon" style="color:rgba(255,255,255,0.85);"><?xml version="1.0"?><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M12 11V6"/><circle cx="12" cy="5" r="1"/><path d="M8 15h.01M16 15h.01M9 19h6"/></svg></span>
+                    </div>
+                    <div class="ebook-info">
+                        <div class="ebook-title">Deep Learning with Python</div>
+                        <div class="ebook-author">François Chollet</div>
+                        <span class="badge" style="background:#e8eaf6;color:#303f9f;margin-top:6px;">Computer Science</span>
+                        <div class="ebook-coming">Available Apr 2026</div>
+                    </div>
+                </div>
+                <div class="ebook-card">
+                    <div class="ebook-cover" style="background:linear-gradient(135deg,#1b5e20,#388e3c);">
+                        <span class="ebook-icon icon" style="color:rgba(255,255,255,0.85);"><?xml version="1.0"?><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
+                    </div>
+                    <div class="ebook-info">
+                        <div class="ebook-title">Data Science Handbook</div>
+                        <div class="ebook-author">Field Cady</div>
+                        <span class="badge" style="background:#e8eaf6;color:#303f9f;margin-top:6px;">Data Science</span>
+                        <div class="ebook-coming">Available May 2026</div>
+                    </div>
+                </div>
+                <div class="ebook-card">
+                    <div class="ebook-cover" style="background:linear-gradient(135deg,#7b1fa2,#ab47bc);">
+                        <span class="ebook-icon icon" style="color:rgba(255,255,255,0.85);"><?xml version="1.0"?><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span>
+                    </div>
+                    <div class="ebook-info">
+                        <div class="ebook-title">Cloud Computing: Concepts & Technology</div>
+                        <div class="ebook-author">Thomas Erl</div>
+                        <span class="badge" style="background:#e8eaf6;color:#303f9f;margin-top:6px;">Computer Science</span>
+                        <div class="ebook-coming">Available Jun 2026</div>
+                    </div>
+                </div>
+                <div class="ebook-card">
+                    <div class="ebook-cover" style="background:linear-gradient(135deg,#c62828,#e53935);">
+                        <span class="ebook-icon icon" style="color:rgba(255,255,255,0.85);"><?xml version="1.0"?><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                    </div>
+                    <div class="ebook-info">
+                        <div class="ebook-title">Cybersecurity Essentials</div>
+                        <div class="ebook-author">Charles Brooks</div>
+                        <span class="badge" style="background:#e8eaf6;color:#303f9f;margin-top:6px;">Security</span>
+                        <div class="ebook-coming">Available Jun 2026</div>
+                    </div>
+                </div>
+                <div class="ebook-card">
+                    <div class="ebook-cover" style="background:linear-gradient(135deg,#e65100,#fb8c00);">
+                        <span class="ebook-icon icon" style="color:rgba(255,255,255,0.85);"><?xml version="1.0"?><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+                    </div>
+                    <div class="ebook-info">
+                        <div class="ebook-title">Power Systems Engineering</div>
+                        <div class="ebook-author">J.J. Grainger</div>
+                        <span class="badge" style="background:#fef8e4;color:#7a5c00;margin-top:6px;">Electrical Engg.</span>
+                        <div class="ebook-coming">Available Jul 2026</div>
+                    </div>
+                </div>
+                <div class="ebook-card">
+                    <div class="ebook-cover" style="background:linear-gradient(135deg,#00695c,#00897b);">
+                        <span class="ebook-icon icon" style="color:rgba(255,255,255,0.85);"><?xml version="1.0"?><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span>
+                    </div>
+                    <div class="ebook-info">
+                        <div class="ebook-title">Advanced Engineering Mathematics</div>
+                        <div class="ebook-author">Erwin Kreyszig</div>
+                        <span class="badge" style="background:#d4f5e2;color:#0f5c30;margin-top:6px;">Mathematics</span>
+                        <div class="ebook-coming">Available Aug 2026</div>
+                    </div>
+                </div>
+            </div>
+            <div style="text-align:center;margin-top:16px;padding:14px;background:linear-gradient(135deg,rgba(26,34,68,0.06),rgba(44,62,122,0.06));border-radius:12px;border:1px dashed var(--navy-light);">
+                <span style="font-size:13px;color:var(--muted);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>The eBook portal will allow 24×7 digital access directly from your student account. Stay tuned!</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Books (student view) -->
+    <div class="page" id="pageBrowse">
+        <div class="page-header">
+            <div>
+                <h2>Browse Books</h2>
+                <p>Find and borrow books from our collection</p>
+            </div>
+        </div>
+
+        <div class="search-bar">
+            <input type="text" id="browseSearch" placeholder="🔍  Search by title or author..." oninput="renderBrowse()">
+            <select id="browseGenre" onchange="renderBrowse()">
+                <option value="">All Genres</option>
+            </select>
+            <select id="browseAvail" onchange="renderBrowse()">
+                <option value="">All Status</option>
+                <option value="true">Available</option>
+                <option value="false">Not Available</option>
+            </select>
+            <button class="btn btn-outline" onclick="clearBrowse()">Clear</button>
+        </div>
+
+        <div class="books-grid" id="browseGrid"></div>
+    </div>
+
+    <!-- My Borrowed Books (student) -->
+    <div class="page" id="pageMyBooks">
+        <div class="page-header">
+            <div>
+                <h2>My Borrowed Books</h2>
+                <p>Books you currently have borrowed</p>
+            </div>
+        </div>
+        <div class="data-table" id="myBooksTable"></div>
+    </div>
+
+    <!-- ===== ADMIN PAGES ===== -->
+
+    <!-- Manage Books (admin) -->
+    <div class="page" id="pageManageBooks">
+        <div class="page-header">
+            <div>
+                <h2>Manage Books</h2>
+                <p>Add, edit or remove books from the catalog</p>
+            </div>
+            <button class="btn btn-gold" onclick="openAddBook()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add New Book</button>
+        </div>
+
+        <div class="search-bar">
+            <input type="text" id="adminBookSearch" placeholder="🔍  Search books..." oninput="renderAdminBooks()">
+            <select id="adminBookGenre" onchange="renderAdminBooks()">
+                <option value="">All Genres</option>
+            </select>
+        </div>
+
+        <div class="data-table" id="adminBooksTable"></div>
+    </div>
+
+    <!-- Students List (admin) -->
+    <div class="page" id="pageStudents">
+        <div class="page-header">
+            <div>
+                <h2>Students</h2>
+                <p>Registered students and their borrow history</p>
+            </div>
+        </div>
+
+        <div class="search-bar">
+            <input type="text" id="studentSearch" placeholder="🔍  Search by name or student ID..." oninput="renderStudents()">
+        </div>
+
+        <div class="data-table" id="studentsTable"></div>
+    </div>
+
+    <!-- Borrow Records (admin) -->
+    <div class="page" id="pageBorrows">
+        <div class="page-header">
+            <div>
+                <h2>Borrow Records</h2>
+                <p>All borrowing transactions</p>
+            </div>
+            <button class="btn btn-primary" onclick="openIssuebook()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>Issue Book</button>
+        </div>
+
+        <div class="search-bar">
+            <input type="text" id="borrowSearch" placeholder="🔍  Search by student or book..." oninput="renderBorrows()">
+            <select id="borrowStatus" onchange="renderBorrows()">
+                <option value="">All</option>
+                <option value="borrowed">Currently Borrowed</option>
+                <option value="returned">Returned</option>
+            </select>
+        </div>
+
+        <div class="data-table" id="borrowsTable"></div>
+    </div>
+
+    <!-- Manage Updates (admin) -->
+    <div class="page" id="pageUpdates">
+        <div class="page-header">
+            <div>
+                <h2>Manage Updates</h2>
+                <p>Add, edit or remove notices shown on the student dashboard</p>
+            </div>
+            <button class="btn btn-gold" onclick="openAddUpdate()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add New Update</button>
+        </div>
+        <div class="data-table" id="updatesTable"></div>
+    </div>
+
+</div>
+
+<!-- ============ MODALS ============ -->
+
+<!-- Book Detail Popup -->
+<div class="overlay" id="overlayBook" onclick="closeOverlay('overlayBook')">
+    <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3>Book Details</h3>
+            <button class="close-btn" onclick="closeOverlay('overlayBook')">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="book-detail">
+                <img id="popImg" src="" alt="">
+                <div class="book-detail-info">
+                    <h2 id="popTitle"></h2>
+                    <div class="meta" id="popAuthor"></div>
+                    <div class="meta" id="popGenre"></div>
+                    <div class="meta" id="popStatus"></div>
+                    <div class="desc" id="popDesc"></div>
+                </div>
+            </div>
+            <div id="borrowBtnWrap"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Book Modal -->
+<div class="overlay" id="overlayAddBook" onclick="closeOverlay('overlayAddBook')">
+    <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3 id="addBookTitle">Add New Book</h3>
+            <button class="close-btn" onclick="closeOverlay('overlayAddBook')">✕</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editBookIdx" value="-1">
+            <div class="form-2col">
+                <div class="form-row">
+                    <label>Title *</label>
+                    <input id="bTitle" placeholder="Book title">
+                </div>
+                <div class="form-row">
+                    <label>Author *</label>
+                    <input id="bAuthor" placeholder="Author name">
+                </div>
+            </div>
+            <div class="form-2col">
+                <div class="form-row">
+                    <label>Genre *</label>
+                    <select id="bGenre">
+                        <option>Computer Science</option><option>Mathematics</option><option>Electronics</option>
+                        <option>Mechanical</option><option>Civil</option><option>Physics</option><option>Chemistry</option>
+                        <option>Fiction</option><option>Non-Fiction</option><option>Fantasy</option>
+                        <option>Sci-Fi</option><option>Mystery</option><option>Classic</option>
+                        <option>Biography</option><option>History</option><option>Other</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>Subject</label>
+                    <input id="bSubject" placeholder="e.g. Python, DBMS, C++">
+                </div>
+            </div>
+            <div class="form-2col">
+                <div class="form-row">
+                    <label>Edition</label>
+                    <input id="bEdition" placeholder="e.g. 3rd, 2024">
+                </div>
+                <div class="form-row">
+                    <label>Publisher</label>
+                    <input id="bPublisher" placeholder="e.g. Pearson, O'Reilly">
+                </div>
+            </div>
+            <div class="form-2col">
+                <div class="form-row">
+                    <label>Total Copies *</label>
+                    <input id="bTotalCopies" type="number" min="1" value="1" placeholder="1">
+                </div>
+                <div class="form-row">
+                    <label>Available Copies *</label>
+                    <input id="bAvailCopies" type="number" min="0" value="1" placeholder="1">
+                </div>
+            </div>
+            <div class="form-row">
+                <label>Cover Image URL</label>
+                <input id="bImg" placeholder="https://covers.openlibrary.org/...">
+            </div>
+            <div class="form-row">
+                <label>Description</label>
+                <textarea id="bDesc" placeholder="Brief description of the book..."></textarea>
+            </div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
+                <button class="btn btn-outline" onclick="closeOverlay('overlayAddBook')">Cancel</button>
+                <button class="btn btn-gold" onclick="saveBook()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save Book</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Issue Book Modal (admin) -->
+<div class="overlay" id="overlayIssue" onclick="closeOverlay('overlayIssue')">
+    <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3>Issue Book to Student</h3>
+            <button class="close-btn" onclick="closeOverlay('overlayIssue')">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-row">
+                <label>Select Student</label>
+                <select id="issueStudent"></select>
+            </div>
+            <div class="form-row">
+                <label>Select Book</label>
+                <select id="issueBook"></select>
+            </div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+                <button class="btn btn-outline" onclick="closeOverlay('overlayIssue')">Cancel</button>
+                <button class="btn btn-success" onclick="confirmIssue()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>Issue Book</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Confirm Delete Modal -->
+<div class="overlay" id="overlayConfirm" onclick="closeOverlay('overlayConfirm')">
+    <div class="modal" style="width:360px;" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3>Confirm Delete</h3>
+            <button class="close-btn" onclick="closeOverlay('overlayConfirm')">✕</button>
+        </div>
+        <div class="modal-body">
+            <p id="confirmMsg" style="font-size:15px;color:var(--text);margin-bottom:20px;"></p>
+            <div style="display:flex;gap:10px;justify-content:flex-end;">
+                <button class="btn btn-outline" onclick="closeOverlay('overlayConfirm')">Cancel</button>
+                <button class="btn btn-danger" id="confirmYesBtn">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Borrow Details Modal -->
+<div class="overlay" id="overlayBorrowDetails" onclick="closeOverlay('overlayBorrowDetails')">
+    <div class="modal" style="width:500px;" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3>Borrow Book</h3>
+            <button class="close-btn" onclick="closeOverlay('overlayBorrowDetails')">✕</button>
+        </div>
+        <div class="modal-body">
+            <!-- Book preview strip -->
+            <div id="bdBookPreview" style="display:flex;align-items:center;gap:14px;background:var(--cream);border:1px solid #e8e4da;border-radius:10px;padding:14px;margin-bottom:20px;"></div>
+
+            <!-- Due date notice -->
+            <div id="bdDueNotice" style="background:#e8f4f8;border:1px solid #b0d4e3;border-radius:10px;padding:12px 16px;margin-bottom:20px;display:flex;align-items:center;gap:12px;">
+                <span style="font-size:22px;" class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+                <div>
+                    <div style="font-weight:600;font-size:13px;color:var(--navy);">Return Deadline</div>
+                    <div id="bdDueDate" style="font-size:15px;font-weight:700;color:#c0392b;margin-top:2px;"></div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">30 days from today · Late returns may incur fines</div>
+                </div>
+            </div>
+
+            <p style="font-size:13px;font-weight:600;color:var(--navy);margin-bottom:14px;text-transform:uppercase;letter-spacing:0.5px;">Your Details</p>
+            <div class="form-row" style="background:#f0f4ff;border:1px solid #c7d4f0;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:var(--navy-light);">
+                <span style="font-weight:700;">Student ID:</span> <span id="bdStudentId" style="font-weight:500;">—</span>
+                &nbsp;&nbsp;<span style="font-weight:700;">Email:</span> <span id="bdEmail" style="font-weight:500;">—</span>
+            </div>
+
+            <div class="form-2col">
+                <div class="form-row">
+                    <label>Full Name *</label>
+                    <input id="bdName" placeholder="Your full name">
+                </div>
+                <div class="form-row">
+                    <label>Phone Number *</label>
+                    <input id="bdPhone" placeholder="e.g. 9063643394" maxlength="15" type="tel">
+                </div>
+            </div>
+            <div class="form-2col">
+                <div class="form-row">
+                    <label>Department *</label>
+                    <select id="bdDept">
+                        <option value="">Select Department</option>
+                        <option>CSE</option>
+                        <option>IT</option>
+                        <option>ECE</option>
+                        <option>Mec</option>
+                        <option>Civil Engg.</option>
+                        <option>EEE</option>
+                        <option>MBA</option>
+                        <option>MCA</option>
+                        <option>Other</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>Year / Semester</label>
+                    <select id="bdYear">
+                        <option value="">Select Year</option>
+                        <option>1st Year</option>
+                        <option>2nd Year</option>
+                        <option>3rd Year</option>
+                        <option>4th Year</option>
+                        <option>PG - 1st Year</option>
+                        <option>PG - 2nd Year</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <label>Purpose / Notes <span style="font-weight:400;text-transform:none;font-size:11px;">(optional)</span></label>
+                <textarea id="bdPurpose" placeholder="e.g. For project reference, personal reading..." rows="2"></textarea>
+            </div>
+
+            <div style="background:#fffbea;border:1px solid #f0d080;border-radius:8px;padding:10px 14px;font-size:12px;color:#7a5a00;margin-bottom:16px;">
+                By borrowing this book you agree to return it by the due date. A fine of ₹2/day will be charged for late returns.
+            </div>
+
+            <div style="display:flex;gap:10px;justify-content:flex-end;">
+                <button class="btn btn-outline" onclick="closeOverlay('overlayBorrowDetails')">Cancel</button>
+                <button class="btn btn-success" onclick="confirmBorrowWithDetails()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><polyline points="20 6 9 17 4 12"/></svg>Confirm Borrow</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Borrow Receipt Modal -->
+<div class="overlay" id="overlayReceipt" onclick="closeOverlay('overlayReceipt')">
+    <div class="modal" style="width:460px;" onclick="event.stopPropagation()">
+        <div class="modal-header" style="background:linear-gradient(135deg,var(--green),#156030);">
+            <h3 style="color:white;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:6px;"><polyline points="20 6 9 17 4 12"/></svg>Borrow Confirmed!</h3>
+            <button class="close-btn" onclick="closeOverlay('overlayReceipt')">✕</button>
+        </div>
+        <div class="modal-body" style="padding:0;">
+            <!-- Receipt -->
+            <div id="receiptContent" style="padding:24px 24px 0;font-family:'DM Sans',sans-serif;"></div>
+            <!-- QR Code Section -->
+            <div id="qrSection" style="padding:16px 24px;text-align:center;border-top:2px dashed #e0ddd5;margin:0 24px;">
+                <div style="font-size:12px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>Scan QR for Receipt</div>
+                <canvas id="qrCanvas" style="border:3px solid var(--navy);border-radius:8px;padding:6px;background:white;"></canvas>
+                <div style="font-size:11px;color:var(--muted);margin-top:8px;">Show this QR code at the library counter</div>
+            </div>
+            <div style="padding:16px 24px 24px;display:flex;gap:10px;justify-content:flex-end;">
+                <button class="btn btn-outline" onclick="closeOverlay('overlayReceipt')">Close</button>
+                <button class="btn btn-primary" onclick="window.print()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print Receipt</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Update Modal -->
+<div class="overlay" id="overlayAddUpdate" onclick="closeOverlay('overlayAddUpdate')">
+    <div class="modal" style="width:500px;" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3 id="addUpdateTitle">Add New Update</h3>
+            <button class="close-btn" onclick="closeOverlay('overlayAddUpdate')">✕</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editUpdateIdx" value="-1">
+            <div class="form-row">
+                <label>Title *</label>
+                <input id="uTitle" placeholder="Update title">
+            </div>
+            <div class="form-row">
+                <label>Message *</label>
+                <textarea id="uText" placeholder="Update message..." rows="3"></textarea>
+            </div>
+            <div class="form-2col">
+                <div class="form-row">
+                    <label>Type</label>
+                    <select id="uType">
+                        <option value="update-info">ℹ️ Info</option>
+                        <option value="update-warning">⚠️ Warning</option>
+                        <option value="update-success">✅ Success</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>Icon (emoji)</label>
+                    <input id="uIcon" placeholder="e.g. 📅 ⚠️ 🆕 🎓" maxlength="4">
+                </div>
+            </div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
+                <button class="btn btn-outline" onclick="closeOverlay('overlayAddUpdate')">Cancel</button>
+                <button class="btn btn-gold" onclick="saveUpdate()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save Update</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+
+<!-- ============ VIGNAN UNIVERSITY FOOTER ============ -->
+<footer class="uni-footer" id="uniFooter">
+    <div class="footer-inner">
+        <div class="footer-brand">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+                <span style="font-size:28px;" class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--gold-light);"><polygon points="12 2 22 8.5 12 15 2 8.5 12 2"/><line x1="12" y1="15" x2="12" y2="22"/><polyline points="19 11.5 19 18 12 22 5 18 5 11.5"/></svg></span>
+                <div>
+                    <h2>Vignan's Foundation for Science,<br>Technology &amp; Research</h2>
+                    <div style="font-size:11px;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-top:2px;">Deemed to be University | Est. 1997</div>
+                </div>
+            </div>
+            <p>Situated in Vadlamudi, Guntur District, Andhra Pradesh, Vignan University is a leading private deemed university committed to excellence in technical education, research, and innovation. The university nurtures students across engineering, science, management, and humanities disciplines.</p>
+            <div class="accred">
+                <span class="accred-badge">NAAC A+</span>
+                <span class="accred-badge">NBA Accredited</span>
+                <span class="accred-badge">NIRF Ranked</span>
+                <span class="accred-badge">ISO 9001:2015</span>
+                <span class="accred-badge">UGC Recognized</span>
+            </div>
+        </div>
+
+        <div class="footer-col">
+            <h4><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>Contact Us</h4>
+            <ul>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span> Vadlamudi, Guntur – 522213, Andhra Pradesh, India</li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.6a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 2.78h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 10.4a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 18l.19-1.08z"/></svg></span> +91-863-2344700</li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span> <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="3a53545c557a4c535d545b54145b59145354">[email&#160;protected]</a></li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> www.vignan.ac.in</li>
+            </ul>
+            <h4 style="margin-top:16px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Library Hours</h4>
+            <ul>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span> Mon – Sat: 7:00 AM – 10:00 PM</li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span> Sunday: 10:00 AM – 4:00 PM</li>
+            </ul>
+        </div>
+
+        <div class="footer-col">
+            <h4><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Schools &amp; Departments</h4>
+            <ul>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span> Computer Science &amp; Engineering</li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Electrical &amp; Electronics Engg.</li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg></span> Mechanical Engineering</li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span> Civil Engineering</li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span> Electronics &amp; Communication</li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v11m0 0H5m4 0h10M5 14v6a2 2 0 0 0 2 2h10a2 2 0 0 1-2-2v-6M5 14h10"/></svg></span> Science &amp; Humanities</li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span> Management Studies (MBA)</li>
+                <li><span class="icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v11m0 0H5m4 0h10M5 14v6"/></svg></span> Pharmacy</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="footer-bottom">
+        <div>© 2025 Vignan's Foundation for Science, Technology &amp; Research. All rights reserved.</div>
+        <div><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;opacity:0.5;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>VIGNAN's Library Management System — Built for Academic Excellence</div>
+    </div>
+</footer>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+
+// ============================================================
+// LOADING SCREEN
+// ============================================================
+window.addEventListener('load', function() {
+    setTimeout(function() {
+        var ls = document.getElementById('loadingScreen');
+        if (ls) ls.classList.add('hidden');
+        setTimeout(function(){ if(ls) ls.remove(); }, 700);
+    }, 1900);
+});
+
+// ============================================================
+// SVG ICON LIBRARY
+// ============================================================
+var ICONS = {
+    book:      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    books:     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    shield:    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    user:      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+    users:     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    home:      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+    search:    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    plus:      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    edit:      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
+    trash:     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+    logout:    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+    bell:      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    clipboard: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>',
+    check:     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    warning:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    info:      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+    calendar:  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    phone:     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.6a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 2.78h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 10.4a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 18l.19-1.08z"/></svg>',
+    mail:      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
+    globe:     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+    mappin:    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    clock:     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+    save:      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>',
+    upload:    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>',
+    download:  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    printer:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+    return_:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.51"/></svg>',
+    new_:      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>',
+    star:      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    mortarboard: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 8.5 12 15 2 8.5 12 2"/><line x1="12" y1="15" x2="12" y2="22"/><polyline points="19 11.5 19 18 12 22 5 18 5 11.5"/></svg>',
+    robot:     '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M12 11V6"/><circle cx="12" cy="5" r="1"/><path d="M8 15h.01M16 15h.01M9 19h6"/></svg>',
+    chartbar:  '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+    cloud:     '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>',
+    lock:      '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    zap:       '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    compass:   '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
+    cpu:       '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>',
+    school:    '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+};
+
+function icon(name, size) {
+    var s = size || 18;
+    return ICONS[name]
+        ? ICONS[name].replace(/width="\d+"/, 'width="'+s+'"').replace(/height="\d+"/, 'height="'+s+'"')
+        : '';
+}
+
+var books = [
+    // ── Computer Science & Programming ──
+    { title:"The C Programming Language", author:"Brian W. Kernighan & Dennis Ritchie", genre:"Computer Science", subject:"C Programming", edition:"2nd", publisher:"Prentice Hall", totalCopies:5, availableCopies:3, desc:"The definitive reference for C programming by its creators. Covers fundamentals, data structures, and systems programming.", img:"https://covers.openlibrary.org/b/id/8416639-L.jpg" },
+    { title:"Python", author:"Eric Matthes", genre:"Computer Science", subject:"Python", edition:"3rd", publisher:"No Starch Press", totalCopies:6, availableCopies:4, desc:"A hands-on, project-based introduction to Python programming. Covers basics to web apps and data visualization.", img:"https://covers.openlibrary.org/b/id/10110745-L.jpg" },
+    { title:" Java", author:"Kathy Sierra & Bert Bates", genre:"Computer Science", subject:"Java", edition:"3rd", publisher:"O'Reilly Media", totalCopies:5, availableCopies:2, desc:"Brain-friendly guide to Java with visual puzzles, exercises, and projects. Covers OOP concepts thoroughly.", img:"https://covers.openlibrary.org/b/id/8091500-L.jpg" },
+    { title:"C", author:"Yashavant Kanetkar", genre:"Computer Science", subject:"C Programming", edition:"17th", publisher:"BPB Publications", totalCopies:8, availableCopies:5, desc:"Most popular C programming book for Indian engineering students. Simple language with plenty of examples and exercises.", img:"https://covers.openlibrary.org/b/id/9255754-L.jpg" },
+    { title:"C++ Primer", author:"Stanley B. Lippman", genre:"Computer Science", subject:"C++ Programming", edition:"5th", publisher:"Addison-Wesley", totalCopies:4, availableCopies:2, desc:"Comprehensive introduction to C++ covering modern features, templates, and the standard library.", img:"https://covers.openlibrary.org/b/id/8739148-L.jpg" },
+    { title:"Introduction to Algorithms (CLRS)", author:"Cormen, Leiserson, Rivest & Stein", genre:"Computer Science", subject:"Data Structures & Algorithms", edition:"4th", publisher:"MIT Press", totalCopies:4, availableCopies:1, desc:"The bible of algorithms — covers sorting, graph algorithms, dynamic programming, and complexity theory.", img:"https://covers.openlibrary.org/b/id/8472307-L.jpg" },
+    { title:"Data Structures Using C", author:"Reema Thareja", genre:"Computer Science", subject:"Data Structures", edition:"3rd", publisher:"Oxford University Press", totalCopies:7, availableCopies:4, desc:"A complete guide to data structures — arrays, linked lists, trees, graphs, and hashing with C implementations.", img:"https://covers.openlibrary.org/b/id/10521150-L.jpg" },
+    { title:"Operating System Concepts", author:"Abraham Silberschatz", genre:"Computer Science", subject:"Operating Systems", edition:"10th", publisher:"Wiley", totalCopies:5, availableCopies:3, desc:"Known as the Dinosaur Book. Covers process management, memory, file systems, and security comprehensively.", img:"https://covers.openlibrary.org/b/id/8257642-L.jpg" },
+    { title:"Database System Concepts", author:"Silberschatz, Korth & Sudarshan", genre:"Computer Science", subject:"DBMS", edition:"7th", publisher:"McGraw Hill", totalCopies:5, availableCopies:2, desc:"Standard textbook for DBMS covering relational models, SQL, transactions, and NoSQL.", img:"https://covers.openlibrary.org/b/id/8406674-L.jpg" },
+    { title:"Computer Networks", author:"Andrew S. Tanenbaum", genre:"Computer Science", subject:"Computer Networks", edition:"6th", publisher:"Pearson", totalCopies:4, availableCopies:2, desc:"Comprehensive coverage of networking protocols, TCP/IP, routing, and the internet architecture.", img:"https://covers.openlibrary.org/b/id/9255759-L.jpg" },
+    { title:"Software Engineering", author:"Ian Sommerville", genre:"Computer Science", subject:"Software Engineering", edition:"10th", publisher:"Pearson", totalCopies:4, availableCopies:3, desc:"Covers the full software development lifecycle — requirements, design, testing, and agile methods.", img:"https://covers.openlibrary.org/b/id/8406725-L.jpg" },
+    { title:"Discrete Mathematics and Its Applications", author:"Kenneth H. Rosen", genre:"Mathematics", subject:"Discrete Mathematics", edition:"8th", publisher:"McGraw Hill", totalCopies:5, availableCopies:4, desc:"Essential for CS students — covers logic, sets, relations, graph theory, and combinatorics.", img:"https://covers.openlibrary.org/b/id/8406782-L.jpg" },
+    { title:"Digital Logic and Computer Design", author:"M. Morris Mano", genre:"Electronics", subject:"Digital Electronics", edition:"4th", publisher:"Pearson", totalCopies:5, availableCopies:3, desc:"Fundamental textbook on digital circuits, Boolean algebra, combinational and sequential logic design.", img:"https://covers.openlibrary.org/b/id/8739185-L.jpg" },
+    { title:"Artificial Intelligence: A Modern Approach", author:"Russell & Norvig", genre:"Computer Science", subject:"Artificial Intelligence", edition:"4th", publisher:"Pearson", totalCopies:3, availableCopies:1, desc:"The leading AI textbook covering search, knowledge representation, planning, ML, and deep learning.", img:"https://covers.openlibrary.org/b/id/8472329-L.jpg" },
+    { title:"Machine Learning", author:"Tom M. Mitchell", genre:"Computer Science", subject:"Machine Learning", edition:"1st", publisher:"McGraw Hill", totalCopies:3, availableCopies:2, desc:"Classic introduction to ML algorithms including decision trees, neural networks, and Bayesian learning.", img:"https://covers.openlibrary.org/b/id/8406779-L.jpg" },
+    { title:"Computer Organization and Architecture", author:"William Stallings", genre:"Computer Science", subject:"Computer Architecture", edition:"11th", publisher:"Pearson", totalCopies:4, availableCopies:3, desc:"In-depth coverage of CPU design, memory hierarchy, I/O, and instruction set architectures.", img:"https://covers.openlibrary.org/b/id/8739161-L.jpg" },
+    { title:"Engineering Mathematics", author:"B.S. Grewal", genre:"Mathematics", subject:"Engineering Mathematics", edition:"44th", publisher:"Khanna Publishers", totalCopies:10, availableCopies:6, desc:"Comprehensive engineering mathematics for B.Tech students — calculus, differential equations, transforms, and more.", img:"https://covers.openlibrary.org/b/id/8406792-L.jpg" },
+    { title:"Automata Theory Languages and Computation", author:"Hopcroft, Motwani & Ullman", genre:"Computer Science", subject:"Theory of Computation", edition:"3rd", publisher:"Pearson", totalCopies:4, availableCopies:2, desc:"Fundamental text on automata, regular languages, context-free grammars, Turing machines, and complexity.", img:"https://covers.openlibrary.org/b/id/9255762-L.jpg" },
+    // ── General / Classic ──
+    { title:"To Kill a Mockingbird", author:"Harper Lee", genre:"Fiction", subject:"Literature", edition:"", publisher:"HarperCollins", totalCopies:3, availableCopies:2, desc:"A story about racial injustice in the American South through a child's eyes.", img:"https://covers.openlibrary.org/b/id/8739161-L.jpg" },
+    { title:"Sapiens", author:"Yuval Noah Harari", genre:"Non-Fiction", subject:"General Reading", edition:"", publisher:"Harper", totalCopies:3, availableCopies:3, desc:"The story of how humans took over the world from prehistoric times to today.", img:"https://covers.openlibrary.org/b/id/8739207-L.jpg" },
+];
+
+// Derive `available` from availableCopies for backward compatibility
+books.forEach(function(b) {
+    if (b.available === undefined) b.available = b.availableCopies > 0;
+});
+
+var users = [
+    { username:"admin", password:"admin123", role:"admin", email:"admin@vignan.ac.in", studentId:"" },
+    { username:"student1", password:"pass123", role:"student", email:"s1@vignan.ac.in", studentId:"VU2024001" },
+    { username:"student2", password:"pass123", role:"student", email:"s2@vignan.ac.in", studentId:"VU2024002" }
+];
+
+// borrows: { id, studentUsername, bookTitle, borrowDate, returnDate(null=not returned) }
+var borrows = [
+    { id:1, studentUsername:"student1", bookTitle:"Introduction to Algorithms (CLRS)", borrowDate:"2026-01-10", dueDate:"2026-02-24", returnDate:null },
+    { id:2, studentUsername:"student2", bookTitle:"Python Crash Course",               borrowDate:"2026-01-20", dueDate:"2026-02-20", returnDate:null },
+    { id:3, studentUsername:"student1", bookTitle:"Let Us C",                          borrowDate:"2025-12-01", dueDate:"2025-12-01", returnDate:"2024-12-13" },
+    { id:4, studentUsername:"student2", bookTitle:"Database System Concepts",          borrowDate:"2025-12-25", dueDate:"2025-12-25", returnDate:null }
+];
+
+var nextBorrowId = 5;
+
+// Updates data (shown on student dashboard)
+var updates = [
+    { id:1, icon:"📅", type:"update-info",    title:"Library Timings Extended",       text:"From March 2026, library will remain open till 11:00 PM on weekdays to support upcoming semester exams.", date:"15 Feb 2026" },
+    { id:2, icon:"⚠️", type:"update-warning", title:"Return Overdue Books",           text:"Students with overdue books must return them immediately to avoid late fines. Check the <strong>My Books</strong> tab for your borrow status.", date:"10 Feb 2026" },
+    { id:3, icon:"🆕", type:"update-success", title:"New Book Arrivals — Summer 2026",text:"50+ new titles added across Computer Science, Electronics, and Management departments. Visit the Browse tab to explore the latest collection.", date:"01 Feb 2026" },
+    { id:4, icon:"🎓", type:"update-info",    title:"Semester Exam Reading List",     text:"Reference books for April 2026 semester exams are now reserved. Students may request access at the library counter with a faculty recommendation.", date:"28 Jan 2026" }
+];
+var nextUpdateId = 5;
+
+// persists to localStorage
+function saveData() {
+    try {
+        localStorage.setItem("lms_books", JSON.stringify(books));
+        localStorage.setItem("lms_users", JSON.stringify(users));
+        localStorage.setItem("lms_borrows", JSON.stringify(borrows));
+        localStorage.setItem("lms_nextId", nextBorrowId);
+        localStorage.setItem("lms_updates", JSON.stringify(updates));
+        localStorage.setItem("lms_nextUpdateId", nextUpdateId);
+    } catch(e) {}
+}
+
+function loadData() {
+    try {
+        var ver = localStorage.getItem("lms_ver");
+        if (ver !== "2") {
+            // Clear old data so new academic books load fresh
+            localStorage.removeItem("lms_books");
+            localStorage.removeItem("lms_borrows");
+            localStorage.setItem("lms_ver", "2");
+        }
+        var b = localStorage.getItem("lms_books");   if(b) books = JSON.parse(b);
+        var u = localStorage.getItem("lms_users");   if(u) users = JSON.parse(u);
+        var r = localStorage.getItem("lms_borrows"); if(r) borrows = JSON.parse(r);
+        var n = localStorage.getItem("lms_nextId");  if(n) nextBorrowId = parseInt(n);
+        var upd = localStorage.getItem("lms_updates"); if(upd) updates = JSON.parse(upd);
+        var nupd = localStorage.getItem("lms_nextUpdateId"); if(nupd) nextUpdateId = parseInt(nupd);
+        // ensure all books have copies fields
+        books.forEach(function(bk) {
+            if (bk.totalCopies === undefined)     bk.totalCopies = 1;
+            if (bk.availableCopies === undefined) bk.availableCopies = bk.available ? 1 : 0;
+            bk.available = bk.availableCopies > 0;
+        });
+    } catch(e) {}
+}
+
+loadData();
+
+// ============================================================
+// STATE
+// ============================================================
+var currentUser = null;
+var selectedRole = "admin";
+var isSignup = false;
+
+// ============================================================
+// LOGIN
+// ============================================================
+function setRole(role) {
+    selectedRole = role;
+    document.getElementById("roleAdmin").classList.toggle("active", role === "admin");
+    document.getElementById("roleStudent").classList.toggle("active", role === "student");
+    document.getElementById("loginErr").textContent = "";
+    document.getElementById("loginSuc").textContent = "";
+    document.getElementById("demoHint").textContent = role === "admin"
+        ? "Admin demo: admin / admin123"
+        : "Student demo: student1 / pass123";
+    // signup only available for students
+    if (role === "admin" && isSignup) toggleSignup();
+    document.getElementById("switchLink").style.display = role === "student" ? "" : "none";
+}
+
+function toggleSignup() {
+    isSignup = !isSignup;
+    document.getElementById("signupExtra").style.display = isSignup ? "" : "none";
+    document.getElementById("authMainBtn").textContent = isSignup ? "Sign Up" : "Login";
+    document.getElementById("switchTxt").textContent = isSignup ? "Already have an account? Login" : "Don't have an account? Sign Up";
+    document.getElementById("formTitleBar").textContent = isSignup ? "Create Account" : "Login";
+    document.getElementById("loginErr").textContent = "";
+    document.getElementById("loginSuc").textContent = "";
+}
+
+function handleAuth() {
+    if (isSignup) doSignup();
+    else doLogin();
+}
+
+function doLogin() {
+    var un = document.getElementById("uname").value.trim();
+    var pw = document.getElementById("upass").value;
+    document.getElementById("loginErr").textContent = "";
+    document.getElementById("loginSuc").textContent = "";
+
+    if (!un || !pw) { document.getElementById("loginErr").textContent = "Please fill in all fields."; return; }
+
+    var found = users.find(u => u.username === un && u.password === pw && u.role === selectedRole);
+    if (!found) { document.getElementById("loginErr").textContent = "Invalid credentials or wrong role selected."; return; }
+
+    currentUser = found;
+    document.getElementById("loginSuc").textContent = "Welcome back, " + un + "!";
+
+    setTimeout(function() {
+        document.getElementById("loginPage").style.display = "none";
+        document.getElementById("appPage").style.display = "block";
+        initApp();
+    }, 700);
+}
+
+function doSignup() {
+    var un   = document.getElementById("uname").value.trim();
+    var pw   = document.getElementById("upass").value;
+    var co   = document.getElementById("uconfirm").value;
+    var fn   = document.getElementById("ufullName").value.trim();
+    var em   = document.getElementById("uemail").value.trim();
+    var sid  = document.getElementById("ustudentId").value.trim();
+    var ph   = document.getElementById("uphone").value.trim();
+    var dep  = document.getElementById("udept").value;
+    var yr   = document.getElementById("uyear").value;
+    var err  = document.getElementById("loginErr");
+    var suc  = document.getElementById("loginSuc");
+    err.textContent = ""; suc.textContent = "";
+
+    if (!un || !pw || !co || !fn || !em || !sid) { err.textContent = "All required fields must be filled."; return; }
+    if (un.length < 5) { err.textContent = "Username must be at least 5 characters."; return; }
+    if (pw.length < 7) { err.textContent = "Password must be at least 7 characters."; return; }
+    if (pw !== co) { err.textContent = "Passwords do not match."; return; }
+    if (!em.includes("@")) { err.textContent = "Invalid email address."; return; }
+    if (users.find(u => u.username.toLowerCase() === un.toLowerCase())) { err.textContent = "Username already taken."; return; }
+    if (users.find(u => u.email.toLowerCase() === em.toLowerCase())) { err.textContent = "Email already registered."; return; }
+    if (users.find(u => u.studentId === sid)) { err.textContent = "Student ID already used."; return; }
+
+    users.push({ username:un, password:pw, role:"student", email:em, studentId:sid, fullName:fn, phone:ph, dept:dep, year:yr });
+    saveData();
+    suc.textContent = "Account created! You can now login.";
+    setTimeout(toggleSignup, 1800);
+}
+
+function doLogout() {
+    currentUser = null;
+    document.getElementById("appPage").style.display = "none";
+    document.getElementById("loginPage").style.display = "flex";
+    document.getElementById("uname").value = "";
+    document.getElementById("upass").value = "";
+    document.getElementById("loginErr").textContent = "";
+    document.getElementById("loginSuc").textContent = "";
+}
+
+// ============================
+// ============================================================
+function initApp() {
+    var role = currentUser.role;
+    var badgeSvg = role === "admin"
+        ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+        : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;"><polygon points="12 2 22 8.5 12 15 2 8.5 12 2"/><line x1="12" y1="15" x2="12" y2="22"/><polyline points="19 11.5 19 18 12 22 5 18 5 11.5"/></svg>';
+    document.getElementById("userBadge").innerHTML = badgeSvg + currentUser.username;
+
+    var tabs = document.getElementById("navTabs");
+    tabs.innerHTML = "";
+
+    if (role === "admin") {
+        addTab("pageManageBooks", '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Books');
+        addTab("pageStudents",   '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;"><polygon points="12 2 22 8.5 12 15 2 8.5 12 2"/><line x1="12" y1="15" x2="12" y2="22"/><polyline points="19 11.5 19 18 12 22 5 18 5 11.5"/></svg>Students');
+        addTab("pageBorrows",    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>Borrows');
+        addTab("pageUpdates",    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Updates');
+        showPage("pageManageBooks");
+        populateGenreFilters();
+        renderAdminBooks();
+    } else {
+        addTab("pageDashboard", '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Dashboard');
+        addTab("pageBrowse",   '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Browse Books');
+        addTab("pageMyBooks",  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>My Books');
+        showPage("pageDashboard");
+        renderDashboard();
+        populateGenreFilters();
+        renderBrowse();
+    }
+}
+
+function addTab(pageId, label) {
+    var btn = document.createElement("button");
+    btn.className = "nav-tab";
+    btn.innerHTML = label;
+    btn.id = "tab_" + pageId;
+    btn.onclick = function() {
+        showPage(pageId);
+        if (pageId === "pageDashboard") renderDashboard();
+        if (pageId === "pageManageBooks") { populateGenreFilters(); renderAdminBooks(); }
+        if (pageId === "pageStudents") renderStudents();
+        if (pageId === "pageBorrows") renderBorrows();
+        if (pageId === "pageBrowse") { populateGenreFilters(); renderBrowse(); }
+        if (pageId === "pageMyBooks") renderMyBooks();
+        if (pageId === "pageUpdates") renderAdminUpdates();
+    };
+    document.getElementById("navTabs").appendChild(btn);
+}
+
+function showPage(id) {
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".nav-tab").forEach(t => t.classList.remove("active"));
+    var pg = document.getElementById(id);
+    if (pg) pg.classList.add("active");
+    var tb = document.getElementById("tab_" + id);
+    if (tb) tb.classList.add("active");
+}
+
+// ============================================================
+// GENRES HELPER
+// ============================================================
+function getGenres() {
+    return [...new Set(books.map(b => b.genre))].sort();
+}
+
+function populateGenreFilters() {
+    ["browseGenre","adminBookGenre"].forEach(function(id) {
+        var sel = document.getElementById(id);
+        if (!sel) return;
+        var val = sel.value;
+        sel.innerHTML = "<option value=''>All Genres</option>";
+        getGenres().forEach(g => sel.innerHTML += `<option value="${g}">${g}</option>`);
+        sel.value = val;
+    });
+}
+
+// ============================================================
+// STUDENT DASHBOARD
+// ============================================================
+function renderDashboard() {
+    // Welcome & date
+    var name = currentUser.username;
+    document.getElementById("dashWelcome").textContent = "Welcome back, " + name + "!";
+    var opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+    document.getElementById("dashDate").textContent = new Date().toLocaleDateString("en-IN", opts);
+
+    // Stats
+    var totalBooks      = books.length;
+    var totalAvail      = books.filter(b => b.availableCopies > 0).length;
+    var myActive        = borrows.filter(r => r.studentUsername === currentUser.username && !r.returnDate).length;
+    var totalCopiesAvail = books.reduce(function(s,b){ return s + (b.availableCopies||0); }, 0);
+    var today = new Date();
+    var myOverdue = borrows.filter(function(r){
+        if (r.studentUsername !== currentUser.username || r.returnDate) return false;
+        var due = new Date(r.dueDate || addDays(r.borrowDate,14));
+        return due < today;
+    }).length;
+
+    var statsHTML = `
+        <div class="dash-stat-card">
+            <div class="dash-stat-icon navy"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+            <div>
+                <div class="dash-stat-number">${totalBooks}</div>
+                <div class="dash-stat-label">Total Books in Library</div>
+                <div class="dash-stat-sub">${totalCopiesAvail} copies available</div>
+            </div>
+        </div>
+        <div class="dash-stat-card">
+            <div class="dash-stat-icon green"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <div>
+                <div class="dash-stat-number">${totalAvail}</div>
+                <div class="dash-stat-label">Titles Available Now</div>
+                <div class="dash-stat-sub">Ready to borrow today</div>
+            </div>
+        </div>
+        <div class="dash-stat-card">
+            <div class="dash-stat-icon gold"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="9" y1="10" x2="15" y2="10"/></svg></div>
+            <div>
+                <div class="dash-stat-number">${myActive}</div>
+                <div class="dash-stat-label">My Borrowed Books</div>
+                <div class="dash-stat-sub">${myOverdue > 0 ? myOverdue + ' overdue' : 'All on time'}</div>
+            </div>
+        </div>
+        <div class="dash-stat-card">
+            <div class="dash-stat-icon purple"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div>
+            <div>
+                <div class="dash-stat-number">6</div>
+                <div class="dash-stat-label">eBooks Coming Soon</div>
+                <div class="dash-stat-sub">Digital access launching 2025</div>
+            </div>
+        </div>
+    `;
+    document.getElementById("dashStatsRow").innerHTML = statsHTML;
+
+    // Render dynamic updates - use SVG icons based on update type
+    var updList = document.getElementById("studentUpdatesList");
+    if (updList) {
+        if (!updates.length) {
+            updList.innerHTML = "<div class='no-data' style='padding:20px;'>No updates posted yet.</div>";
+        } else {
+            updList.innerHTML = updates.map(function(up) {
+                var iconSvg = up.type === "update-warning"
+                    ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+                    : up.type === "update-success"
+                    ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+                    : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+                return `<div class="update-card ${up.type}">
+                    <div class="update-icon">${iconSvg}</div>
+                    <div class="update-content">
+                        <div class="update-title">${up.title}</div>
+                        <div class="update-text">${up.text}</div>
+                        <div class="update-meta">Posted: ${up.date}</div>
+                    </div>
+                </div>`;
+            }).join("");
+        }
+    }
+}
+
+// ============================================================
+// BROWSE (STUDENT)
+// ============================================================
+
+function renderBrowse() {
+    var q = (document.getElementById("browseSearch").value || "").toLowerCase();
+    var g = document.getElementById("browseGenre").value;
+    var a = document.getElementById("browseAvail").value;
+
+    var list = books.filter(function(b) {
+        var matchQ = !q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q);
+        var matchG = !g || b.genre === g;
+        var matchA = a === "" || String(b.available) === a;
+        return matchQ && matchG && matchA;
+    });
+
+    var grid = document.getElementById("browseGrid");
+    if (!list.length) { grid.innerHTML = "<div class='no-data' style='grid-column:1/-1'>No books found.</div>"; return; }
+
+    grid.innerHTML = list.map(function(b, i) {
+        var realIdx = books.indexOf(b);
+        var myActiveBorrow = borrows.find(r => r.studentUsername === currentUser.username && r.bookTitle === b.title && !r.returnDate);
+        var avail = b.availableCopies !== undefined ? b.availableCopies : (b.available ? 1 : 0);
+        var total = b.totalCopies || 1;
+        var badge = avail > 0
+            ? `<span class='badge badge-avail'>Available</span>`
+            : `<span class='badge badge-taken'>Not Available</span>`;
+        var copiesBadge = `<span style="font-size:11px;color:var(--muted);display:block;margin-top:4px;">${avail}/${total} copies</span>`;
+        var borrowed = myActiveBorrow ? "<span class='borrowed-overlay'>Borrowed</span>" : "";
+        return `<div class="book-card" onclick="openBookDetail(${realIdx})">
+            <div class="cover-wrap">${borrowed}
+                <img src="${b.img}" onerror="this.style.background='#1a2244'" alt="">
+            </div>
+            <div class="info">
+                <h3>${b.title}</h3>
+                <div class="author">${b.author}</div>
+                <span class='badge badge-genre'>${b.subject || b.genre}</span>
+                ${badge}
+                ${copiesBadge}
+            </div>
+        </div>`;
+    }).join("");
+}
+
+function clearBrowse() {
+    document.getElementById("browseSearch").value = "";
+    document.getElementById("browseGenre").value = "";
+    document.getElementById("browseAvail").value = "";
+    renderBrowse();
+}
+
+function openBookDetail(idx) {
+    var b = books[idx];
+    var avail = b.availableCopies !== undefined ? b.availableCopies : (b.available ? 1 : 0);
+    var total = b.totalCopies || 1;
+
+    document.getElementById("popImg").src = b.img;
+    document.getElementById("popTitle").textContent = b.title;
+    document.getElementById("popAuthor").innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' + b.author;
+    document.getElementById("popGenre").innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>' + (b.subject || b.genre) + (b.edition ? "  ·  " + b.edition + " Edition" : "") + (b.publisher ? "  ·  " + b.publisher : "");
+    document.getElementById("popDesc").textContent = b.desc;
+
+    var copiesColor = avail === 0 ? "var(--red)" : avail <= 1 ? "#c2410c" : "var(--green)";
+    document.getElementById("popStatus").innerHTML = `
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <span class='badge ${avail>0?"badge-avail":"badge-taken"}' style='font-size:13px;padding:5px 14px;'>${avail>0?"Available":"Not Available"}</span>
+            <span style="font-size:13px;font-weight:600;color:${copiesColor};">${avail} of ${total} copies available</span>
+        </div>`;
+
+    var wrap = document.getElementById("borrowBtnWrap");
+    wrap.innerHTML = "";
+
+    if (currentUser.role === "student") {
+        var myBorrow = borrows.find(r => r.studentUsername === currentUser.username && r.bookTitle === b.title && !r.returnDate);
+        if (myBorrow) {
+            var dueDate = myBorrow.dueDate || addDays(myBorrow.borrowDate, 14);
+            var daysLeft = Math.ceil((new Date(dueDate) - new Date()) / 86400000);
+            var dueColor = daysLeft < 0 ? "var(--red)" : daysLeft <= 5 ? "#c2410c" : "var(--green)";
+            wrap.innerHTML = `<div style="display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;border-top:1px solid #f0ede6;padding-top:14px;margin-top:4px;">
+                <div>
+                    <div style="color:var(--green);font-weight:600;font-size:13px;">You have this book</div>
+                    <div style="font-size:12px;color:${dueColor};margin-top:3px;">Due: ${new Date(dueDate).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})} ${daysLeft<0?"(Overdue "+Math.abs(daysLeft)+"d)":daysLeft<=5?"("+daysLeft+"d left)":"("+daysLeft+" days)"}</div>
+                </div>
+                <button class="btn btn-danger" onclick="returnBook(${myBorrow.id})">↩ Return Book</button>
+            </div>`;
+        } else if (avail > 0) {
+            wrap.innerHTML = `<div style="display:flex;justify-content:flex-end;border-top:1px solid #f0ede6;padding-top:14px;margin-top:4px;">
+                <button class="btn btn-success" onclick="openBorrowDetailsModal(${idx},'browse')">Borrow Book</button>
+            </div>`;
+        } else {
+            wrap.innerHTML = `<div style="border-top:1px solid #f0ede6;padding-top:14px;margin-top:4px;color:var(--muted);font-size:13px;text-align:center;">All copies are currently borrowed. Check back later.</div>`;
+        }
+    }
+
+    openOverlay("overlayBook");
+}
+
+// pending borrow book index (set before opening details modal)
+var pendingBorrowIdx = -1;
+var pendingBorrowSource = ""; // "browse" or "checkout"
+
+function borrowBook(idx) {
+    openBorrowDetailsModal(idx, "browse");
+}
+
+function openBorrowDetailsModal(idx, source) {
+    var b = books[idx];
+    var avail = b.availableCopies !== undefined ? b.availableCopies : (b.available ? 1 : 0);
+    if (avail <= 0) { showToast("No copies available.", "error"); return; }
+    pendingBorrowIdx = idx;
+    pendingBorrowSource = source;
+
+    // Book preview
+    document.getElementById("bdBookPreview").innerHTML = `
+        <img src="${b.img}" style="width:48px;height:66px;object-fit:cover;border-radius:6px;flex-shrink:0;" onerror="this.style.background='#1a2244'">
+        <div>
+            <div style="font-weight:700;font-size:15px;color:var(--navy);">${b.title}</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:3px;">${b.author}${b.edition ? " · " + b.edition + " Ed." : ""}</div>
+            <div style="font-size:12px;color:var(--navy-light);margin-top:2px;">${avail} of ${b.totalCopies||1} copies available</div>
+        </div>`;
+
+    // Due date = today + 14 days
+    var due = new Date();
+    due.setDate(due.getDate() + 14);
+    var dueStr = due.toLocaleDateString("en-IN", { weekday:"long", year:"numeric", month:"long", day:"numeric" });
+    document.getElementById("bdDueDate").textContent = dueStr;
+
+    // Pre-fill from user profile if saved
+    var u = currentUser;
+    document.getElementById("bdName").value    = u.fullName  || u.username || "";
+    document.getElementById("bdPhone").value   = u.phone     || "";
+    document.getElementById("bdDept").value    = u.dept      || "";
+    document.getElementById("bdYear").value    = u.year      || "";
+    document.getElementById("bdPurpose").value = "";
+    // Show read-only info
+    var sidEl = document.getElementById("bdStudentId");
+    var emEl  = document.getElementById("bdEmail");
+    if (sidEl) sidEl.textContent = u.studentId || "—";
+    if (emEl)  emEl.textContent  = u.email     || "—";
+
+    closeOverlay("overlayBook");
+    openOverlay("overlayBorrowDetails");
+}
+
+function confirmBorrowWithDetails() {
+    var name    = document.getElementById("bdName").value.trim();
+    var phone   = document.getElementById("bdPhone").value.trim();
+    var dept    = document.getElementById("bdDept").value;
+    var year    = document.getElementById("bdYear").value;
+    var purpose = document.getElementById("bdPurpose").value.trim();
+
+    if (!name)  { showToast("Please enter your full name.", "error"); return; }
+    if (!phone || phone.length < 10) { showToast("Please enter a valid phone number.", "error"); return; }
+    if (!dept)  { showToast("Please select your department.", "error"); return; }
+
+    var b = books[pendingBorrowIdx];
+    var avail = b.availableCopies !== undefined ? b.availableCopies : (b.available ? 1 : 0);
+    if (!b || avail <= 0) { showToast("No copies available.", "error"); closeOverlay("overlayBorrowDetails"); return; }
+
+    // Save details to user profile for next time
+    currentUser.fullName = name;
+    currentUser.phone    = phone;
+    currentUser.dept     = dept;
+    currentUser.year     = year;
+    var userInList = users.find(u => u.username === currentUser.username);
+    if (userInList) { userInList.fullName = name; userInList.phone = phone; userInList.dept = dept; userInList.year = year; }
+
+    // Decrement copies
+    if (b.availableCopies !== undefined) {
+        b.availableCopies = Math.max(0, b.availableCopies - 1);
+        b.available = b.availableCopies > 0;
+    } else {
+        b.available = false;
+    }
+
+    // Due date = today + 30 days
+    var due = new Date();
+    due.setDate(due.getDate() + 30);
+    var dueDateStr = due.toISOString().split("T")[0];
+
+    var rec = {
+        id: nextBorrowId++,
+        studentUsername: currentUser.username,
+        bookTitle: b.title,
+        borrowDate: todayStr(),
+        dueDate: dueDateStr,
+        returnDate: null,
+        studentName: name,
+        phone: phone,
+        dept: dept,
+        year: year,
+        purpose: purpose
+    };
+    borrows.push(rec);
+    saveData();
+
+    closeOverlay("overlayBorrowDetails");
+    showReceipt(rec, b);
+    renderBrowse();
+    if (document.getElementById("pageMyBooks").classList.contains("active")) renderMyBooks();
+}
+
+function showReceipt(rec, book) {
+    var dueFormatted = new Date(rec.dueDate).toLocaleDateString("en-IN", { weekday:"long", year:"numeric", month:"long", day:"numeric" });
+    var borrowFormatted = new Date(rec.borrowDate).toLocaleDateString("en-IN", { year:"numeric", month:"long", day:"numeric" });
+    document.getElementById("receiptContent").innerHTML = `
+        <div style="text-align:center;margin-bottom:20px;">
+            <div style="font-size:40px;" class="icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+            <div style="font-family:'Playfair Display',serif;font-size:18px;color:var(--navy);margin-top:6px;">VIGNAN's Library</div>
+            <div style="font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;">Borrow Receipt</div>
+        </div>
+        <div style="border-top:2px dashed #e0ddd5;border-bottom:2px dashed #e0ddd5;padding:16px 0;margin-bottom:16px;">
+            <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px;">
+                <img src="${book.img}" style="width:50px;height:68px;object-fit:cover;border-radius:5px;" onerror="this.style.background='#1a2244'">
+                <div>
+                    <div style="font-weight:700;font-size:15px;color:var(--navy);">${book.title}</div>
+                    <div style="font-size:12px;color:var(--muted);">${book.author} · ${book.genre}</div>
+                </div>
+            </div>
+            ${receiptRow("Receipt ID", "#LIB-" + String(rec.id).padStart(5,"0"))}
+            ${receiptRow("Student", rec.studentName)}
+            ${receiptRow("Username", rec.studentUsername)}
+            ${receiptRow("Student ID", currentUser.studentId || "-")}
+            ${receiptRow("Phone", rec.phone)}
+            ${receiptRow("Department", rec.dept + (rec.year ? " · " + rec.year : ""))}
+            ${receiptRow("Borrow Date", borrowFormatted)}
+            ${receiptRow("Due Date", `<span style="color:var(--red);font-weight:700;">${dueFormatted}</span>`)}
+            ${rec.purpose ? receiptRow("Purpose", rec.purpose) : ""}
+        </div>
+        <div style="background:#fffbea;border-radius:8px;padding:10px 14px;font-size:12px;color:#7a5a00;text-align:center;margin-bottom:0;">
+            Please return the book by the due date to avoid late fines of <strong>₹2/day</strong>.
+        </div>`;
+
+    // Generate QR code
+    var qrCanvas = document.getElementById("qrCanvas");
+    qrCanvas.getContext("2d").clearRect(0,0,qrCanvas.width,qrCanvas.height);
+    var qrData = [
+        "VIGNAN's Library - Borrow Receipt",
+        "Receipt ID: #LIB-" + String(rec.id).padStart(5,"0"),
+        "Student: " + rec.studentName,
+        "Username: " + rec.studentUsername,
+        "Student ID: " + (currentUser.studentId || "-"),
+        "Phone: " + rec.phone,
+        "Dept: " + rec.dept + (rec.year ? " / " + rec.year : ""),
+        "Book: " + book.title,
+        "Author: " + book.author,
+        "Borrow Date: " + rec.borrowDate,
+        "Due Date: " + rec.dueDate
+    ].join("\n");
+
+    // Clear previous QR
+    var qrContainer = document.getElementById("qrSection");
+    // Remove old canvas if any and re-create
+    var oldQR = document.getElementById("qrDiv");
+    if (oldQR) oldQR.remove();
+    var qrDiv = document.createElement("div");
+    qrDiv.id = "qrDiv";
+    qrDiv.style.display = "inline-block";
+    qrContainer.insertBefore(qrDiv, qrContainer.children[1]);
+
+    try {
+        new QRCode(qrDiv, {
+            text: qrData,
+            width: 160,
+            height: 160,
+            colorDark: "#1a2244",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+        });
+        // Style the generated element
+        qrDiv.style.border = "3px solid #1a2244";
+        qrDiv.style.borderRadius = "8px";
+        qrDiv.style.padding = "6px";
+        qrDiv.style.background = "white";
+    } catch(e) {}
+
+    // Remove the old canvas placeholder
+    if (qrCanvas) qrCanvas.style.display = "none";
+
+    openOverlay("overlayReceipt");
+}
+
+function receiptRow(label, value) {
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f0ede6;font-size:13px;">
+        <span style="color:var(--muted);min-width:110px;">${label}</span>
+        <span style="font-weight:500;text-align:right;">${value}</span>
+    </div>`;
+}
+
+function returnBook(borrowId) {
+    var rec = borrows.find(r => r.id === borrowId);
+    if (!rec) return;
+    rec.returnDate = todayStr();
+    var bk = books.find(b => b.title === rec.bookTitle);
+    if (bk) {
+        if (bk.availableCopies !== undefined) {
+            bk.availableCopies = Math.min(bk.totalCopies || 1, bk.availableCopies + 1);
+        }
+        bk.available = (bk.availableCopies || 0) > 0 || bk.available;
+        if (bk.availableCopies !== undefined) bk.available = bk.availableCopies > 0;
+        else bk.available = true;
+    }
+    saveData();
+    closeOverlay("overlayBook");
+    renderBrowse();
+    if (document.getElementById("pageMyBooks").classList.contains("active")) renderMyBooks();
+    showToast("↩ Book returned. Thank you!", "info");
+}
+
+// ============================================================
+// MY BOOKS (STUDENT)
+// ============================================================
+function renderMyBooks() {
+    var myBorrows = borrows.filter(r => r.studentUsername === currentUser.username);
+    if (!myBorrows.length) {
+        document.getElementById("myBooksTable").innerHTML = "<div class='no-data'>You haven't borrowed any books yet.</div>";
+        return;
+    }
+    var today = new Date();
+    document.getElementById("myBooksTable").innerHTML = `<table>
+        <thead><tr><th>#</th><th>Book Title</th><th>Genre</th><th>Borrow Date</th><th>Due Date</th><th>Days Left</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>${myBorrows.map(function(r, i) {
+            var bk = books.find(b => b.title === r.bookTitle);
+            var genre = bk ? bk.genre : "-";
+            var dueDate = r.dueDate || addDays(r.borrowDate, 14);
+            var dueFmt = new Date(dueDate).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+
+            var daysLeft = "", daysStyle = "", daysLabel = "";
+            if (!r.returnDate) {
+                var diff = Math.ceil((new Date(dueDate) - today) / 86400000);
+                if (diff > 0) {
+                    daysLeft = diff;
+                    daysStyle = diff <= 5 ? "color:#c2410c;font-weight:700;" : "color:var(--green);font-weight:600;";
+                    daysLabel = diff <= 5 ? `${diff}d` : `${diff}d`;
+                } else {
+                    daysLeft = Math.abs(diff);
+                    daysStyle = "color:var(--red);font-weight:700;";
+                    daysLabel = `Overdue ${Math.abs(diff)}d`;
+                }
+            } else {
+                daysLabel = "-";
+            }
+
+            var statusBadge = r.returnDate
+                ? `<span class='badge badge-avail'>Returned</span>`
+                : Math.ceil((new Date(dueDate)-today)/86400000) < 0
+                    ? `<span class='badge' style='background:#ffedd5;color:#c2410c;'>Overdue</span>`
+                    : `<span class='badge badge-taken'>Borrowed</span>`;
+            var action = !r.returnDate
+                ? `<button class='btn btn-sm btn-danger' onclick='returnBook(${r.id})'>↩ Return</button>`
+                : `<span style="font-size:11px;color:var(--muted);">${r.returnDate}</span>`;
+            return `<tr>
+                <td>${i+1}</td>
+                <td><strong>${r.bookTitle}</strong></td>
+                <td>${genre}</td>
+                <td>${r.borrowDate}</td>
+                <td>${r.returnDate ? "-" : dueFmt}</td>
+                <td style="${daysStyle}">${daysLabel}</td>
+                <td>${statusBadge}</td>
+                <td>${action}</td>
+            </tr>`;
+        }).join("")}</tbody></table>`;
+}
+
+// ============================================================
+// MANAGE BOOKS (ADMIN)
+// ============================================================
+function renderAdminBooks() {
+    var q = (document.getElementById("adminBookSearch").value || "").toLowerCase();
+    var g = document.getElementById("adminBookGenre").value;
+    var list = books.filter(b => (!q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)) && (!g || b.genre === g));
+
+    if (!list.length) {
+        document.getElementById("adminBooksTable").innerHTML = "<div class='no-data'>No books found.</div>";
+        return;
+    }
+
+    document.getElementById("adminBooksTable").innerHTML = `<table>
+        <thead><tr><th>#</th><th>Cover</th><th>Title</th><th>Author</th><th>Subject</th><th>Edition</th><th>Total</th><th>Available</th><th>Borrowed By</th><th>Actions</th></tr></thead>
+        <tbody>${list.map(function(b, i) {
+            var realIdx = books.indexOf(b);
+            var total  = b.totalCopies     !== undefined ? b.totalCopies     : 1;
+            var avail  = b.availableCopies !== undefined ? b.availableCopies : (b.available ? 1 : 0);
+            var borrowed = borrows.filter(r => r.bookTitle === b.title && !r.returnDate);
+            var borrowerStr = borrowed.length
+                ? borrowed.map(r => `<span style="color:var(--navy-light);font-weight:600;font-size:12px;display:block;">${r.studentUsername}</span>`).join("")
+                : "<span style='color:var(--muted);font-size:12px;'>-</span>";
+            var availColor = avail === 0 ? "var(--red)" : avail <= 1 ? "#c2410c" : "var(--green)";
+            return `<tr>
+                <td>${realIdx+1}</td>
+                <td><img src="${b.img}" style="width:36px;height:48px;object-fit:cover;border-radius:4px;" onerror="this.style.background='#1a2244'"></td>
+                <td><strong>${b.title}</strong><div style="font-size:11px;color:var(--muted);">${b.publisher||""}</div></td>
+                <td style="font-size:12px;">${b.author}</td>
+                <td><span class='badge badge-genre'>${b.subject||b.genre}</span></td>
+                <td style="font-size:12px;color:var(--muted);">${b.edition||"-"}</td>
+                <td style="text-align:center;font-weight:600;">${total}</td>
+                <td style="text-align:center;font-weight:700;color:${availColor};">${avail}</td>
+                <td>${borrowerStr}</td>
+                <td>
+                    <button class='btn btn-sm btn-outline' onclick='editBook(${realIdx})' style='margin-right:4px;'><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+                    <button class='btn btn-sm btn-danger' onclick='confirmDeleteBook(${realIdx})'><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+                </td>
+            </tr>`;
+        }).join("")}</tbody></table>`;
+}
+
+function openAddBook() {
+    document.getElementById("editBookIdx").value = -1;
+    document.getElementById("addBookTitle").textContent = "Add New Book";
+    ["bTitle","bAuthor","bDesc","bImg","bSubject","bEdition","bPublisher"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("bGenre").value = "Computer Science";
+    document.getElementById("bTotalCopies").value = "1";
+    document.getElementById("bAvailCopies").value = "1";
+    openOverlay("overlayAddBook");
+}
+
+function editBook(idx) {
+    var b = books[idx];
+    document.getElementById("editBookIdx").value    = idx;
+    document.getElementById("addBookTitle").textContent = "Edit Book";
+    document.getElementById("bTitle").value     = b.title;
+    document.getElementById("bAuthor").value    = b.author;
+    document.getElementById("bGenre").value     = b.genre;
+    document.getElementById("bSubject").value   = b.subject   || "";
+    document.getElementById("bEdition").value   = b.edition   || "";
+    document.getElementById("bPublisher").value = b.publisher || "";
+    document.getElementById("bTotalCopies").value  = b.totalCopies     !== undefined ? b.totalCopies     : 1;
+    document.getElementById("bAvailCopies").value  = b.availableCopies !== undefined ? b.availableCopies : (b.available ? 1 : 0);
+    document.getElementById("bImg").value       = b.img;
+    document.getElementById("bDesc").value      = b.desc;
+    openOverlay("overlayAddBook");
+}
+
+function saveBook() {
+    var idx   = parseInt(document.getElementById("editBookIdx").value);
+    var t     = document.getElementById("bTitle").value.trim();
+    var a     = document.getElementById("bAuthor").value.trim();
+    var g     = document.getElementById("bGenre").value;
+    var subj  = document.getElementById("bSubject").value.trim();
+    var ed    = document.getElementById("bEdition").value.trim();
+    var pub   = document.getElementById("bPublisher").value.trim();
+    var total = parseInt(document.getElementById("bTotalCopies").value) || 1;
+    var avail = parseInt(document.getElementById("bAvailCopies").value);
+    if (isNaN(avail)) avail = total;
+    avail = Math.max(0, Math.min(total, avail));
+    var img   = document.getElementById("bImg").value.trim() || "https://placehold.co/120x160/1a2244/gold?text=📚";
+    var d     = document.getElementById("bDesc").value.trim();
+
+    if (!t || !a) { showToast("Title and Author are required.", "error"); return; }
+
+    var bookObj = { title:t, author:a, genre:g, subject:subj, edition:ed, publisher:pub, totalCopies:total, availableCopies:avail, available:avail>0, desc:d, img:img };
+
+    if (idx === -1) {
+        books.push(bookObj);
+        showToast("Book added!", "success");
+    } else {
+        books[idx] = { ...books[idx], ...bookObj };
+        showToast("Book updated!", "info");
+    }
+
+    saveData();
+    closeOverlay("overlayAddBook");
+    populateGenreFilters();
+    renderAdminBooks();
+}
+
+function confirmDeleteBook(idx) {
+    document.getElementById("confirmMsg").textContent = `Delete "${books[idx].title}"? This cannot be undone.`;
+    document.getElementById("confirmYesBtn").onclick = function() { deleteBook(idx); };
+    openOverlay("overlayConfirm");
+}
+
+function deleteBook(idx) {
+    var title = books[idx].title;
+    books.splice(idx, 1);
+    borrows = borrows.filter(r => r.bookTitle !== title);
+    saveData();
+    closeOverlay("overlayConfirm");
+    renderAdminBooks();
+    showToast("Book deleted.", "info");
+}
+
+// ============================================================
+// STUDENTS (ADMIN)
+// ============================================================
+function renderStudents() {
+    var q = (document.getElementById("studentSearch").value || "").toLowerCase();
+    var list = users.filter(u => u.role === "student" && (!q || u.username.toLowerCase().includes(q) || u.studentId.toLowerCase().includes(q)));
+
+    if (!list.length) {
+        document.getElementById("studentsTable").innerHTML = "<div class='no-data'>No students found.</div>";
+        return;
+    }
+
+    document.getElementById("studentsTable").innerHTML = `<table>
+        <thead><tr><th>#</th><th>Username</th><th>Student ID</th><th>Email</th><th>Currently Borrowed</th><th>Total Borrows</th><th>Action</th></tr></thead>
+        <tbody>${list.map(function(u, i) {
+            var active = borrows.filter(r => r.studentUsername === u.username && !r.returnDate);
+            var total  = borrows.filter(r => r.studentUsername === u.username).length;
+            var activeStr = active.length
+                ? active.map(r => `<span class='badge badge-taken' style='margin:2px;'>${r.bookTitle}</span>`).join(" ")
+                : "<span style='color:var(--muted);font-size:12px;'>None</span>";
+            return `<tr>
+                <td>${i+1}</td>
+                <td><strong>${u.username}</strong></td>
+                <td>${u.studentId || "-"}</td>
+                <td>${u.email}</td>
+                <td>${activeStr}</td>
+                <td><span class='badge' style='background:#e8eaf6;color:#303f9f;'>${total}</span></td>
+                <td><button class='btn btn-sm btn-danger' onclick='confirmDeleteStudent("${u.username}")'><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button></td>
+            </tr>`;
+        }).join("")}</tbody></table>`;
+}
+
+function confirmDeleteStudent(username) {
+    document.getElementById("confirmMsg").textContent = `Remove student "${username}" and all their borrow records? This cannot be undone.`;
+    document.getElementById("confirmYesBtn").onclick = function() { deleteStudent(username); };
+    openOverlay("overlayConfirm");
+}
+
+function deleteStudent(username) {
+    users = users.filter(u => u.username !== username);
+    borrows = borrows.filter(r => r.studentUsername !== username);
+    saveData();
+    closeOverlay("overlayConfirm");
+    renderStudents();
+    showToast("Student removed.", "info");
+}
+
+// ============================================================
+// BORROW RECORDS (ADMIN)
+// ============================================================
+function renderBorrows() {
+    var q  = (document.getElementById("borrowSearch").value || "").toLowerCase();
+    var st = document.getElementById("borrowStatus").value;
+
+    var list = borrows.filter(function(r) {
+        var matchQ  = !q || r.studentUsername.toLowerCase().includes(q) || r.bookTitle.toLowerCase().includes(q) || (r.studentName||"").toLowerCase().includes(q) || (r.phone||"").includes(q);
+        var matchSt = st === "" || (st === "borrowed" && !r.returnDate) || (st === "returned" && !!r.returnDate);
+        return matchQ && matchSt;
+    }).slice().reverse();
+
+    if (!list.length) {
+        document.getElementById("borrowsTable").innerHTML = "<div class='no-data'>No records found.</div>";
+        return;
+    }
+
+    var today = new Date();
+    document.getElementById("borrowsTable").innerHTML = `<table>
+        <thead><tr><th>#</th><th>Student</th><th>Phone</th><th>Dept</th><th>Book</th><th>Borrow Date</th><th>Due Date</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>${list.map(function(r, i) {
+            var dueDate = r.dueDate || addDays(r.borrowDate, 14);
+            var dueFmt  = new Date(dueDate).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+            var daysLeft = Math.ceil((new Date(dueDate) - today) / 86400000);
+            var overdue  = !r.returnDate && daysLeft < 0;
+
+            var statusBadge = r.returnDate
+                ? "<span class='badge badge-avail'>Returned</span>"
+                : overdue
+                    ? `<span class='badge' style='background:#ffedd5;color:#c2410c;'>Overdue ${Math.abs(daysLeft)}d</span>`
+                    : daysLeft <= 5
+                        ? `<span class='badge' style='background:#fef3c7;color:#92400e;'>Due in ${daysLeft}d</span>`
+                        : "<span class='badge badge-taken'>Active</span>";
+
+            var action = !r.returnDate
+                ? `<button class='btn btn-sm btn-success' onclick='adminReturn(${r.id})'><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:3px;"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.51"/></svg>Return</button>`
+                : "-";
+            return `<tr>
+                <td>${i+1}</td>
+                <td><strong>${r.studentUsername}</strong>${r.studentName ? `<div style="font-size:11px;color:var(--muted);">${r.studentName}</div>` : ""}</td>
+                <td style="font-size:12px;">${r.phone || "-"}</td>
+                <td style="font-size:12px;">${r.dept ? r.dept + (r.year ? "<br><span style='color:var(--muted);font-size:10px;'>"+r.year+"</span>" : "") : "-"}</td>
+                <td>${r.bookTitle}</td>
+                <td>${r.borrowDate}</td>
+                <td style="${overdue ? 'color:var(--red);font-weight:700;' : daysLeft<=5 && !r.returnDate ? 'color:#c2410c;font-weight:600;' : ''}">${r.returnDate ? r.returnDate : dueFmt}</td>
+                <td>${statusBadge}</td>
+                <td>${action}</td>
+            </tr>`;
+        }).join("")}</tbody></table>`;
+}
+
+function adminReturn(borrowId) {
+    var rec = borrows.find(r => r.id === borrowId);
+    if (!rec) return;
+    rec.returnDate = todayStr();
+    var bk = books.find(b => b.title === rec.bookTitle);
+    if (bk) {
+        if (bk.availableCopies !== undefined) bk.availableCopies = Math.min(bk.totalCopies||1, bk.availableCopies+1);
+        bk.available = bk.availableCopies !== undefined ? bk.availableCopies > 0 : true;
+    }
+    saveData();
+    renderBorrows();
+    showToast("Book marked as returned.", "success");
+}
+
+// Issue Book (Admin)
+function openIssuebook() {
+    var stuSel = document.getElementById("issueStudent");
+    stuSel.innerHTML = users.filter(u => u.role === "student").map(u => `<option value="${u.username}">${u.username} (${u.studentId})</option>`).join("");
+
+    var bkSel = document.getElementById("issueBook");
+    bkSel.innerHTML = books.filter(b => b.available).map((b, i) => `<option value="${b.title}">${b.title}</option>`).join("");
+
+    if (!bkSel.options.length) { showToast("No available books to issue.", "error"); return; }
+    openOverlay("overlayIssue");
+}
+
+function confirmIssue() {
+    var stuName   = document.getElementById("issueStudent").value;
+    var bookTitle = document.getElementById("issueBook").value;
+    if (!stuName || !bookTitle) { showToast("Select student and book.", "error"); return; }
+
+    var bk = books.find(b => b.title === bookTitle);
+    var avail = bk ? (bk.availableCopies !== undefined ? bk.availableCopies : (bk.available ? 1 : 0)) : 0;
+    if (!bk || avail <= 0) { showToast("Book not available.", "error"); return; }
+
+    if (bk.availableCopies !== undefined) { bk.availableCopies = Math.max(0, bk.availableCopies - 1); bk.available = bk.availableCopies > 0; }
+    else bk.available = false;
+    borrows.push({ id: nextBorrowId++, studentUsername: stuName, bookTitle: bookTitle, borrowDate: todayStr(), dueDate: addDays(todayStr(), 14), returnDate: null });
+    saveData();
+    closeOverlay("overlayIssue");
+    renderBorrows();
+    showToast(`Issued "${bookTitle}" to ${stuName}`, "success");
+}
+
+
+// ============================================================
+// ADMIN UPDATES MANAGEMENT
+// ============================================================
+function renderAdminUpdates() {
+    var container = document.getElementById("updatesTable");
+    if (!updates.length) {
+        container.innerHTML = "<div class='no-data'>No updates yet. Click '➕ Add New Update' to post one.</div>";
+        return;
+    }
+    container.innerHTML = `<table>
+        <thead><tr><th>#</th><th>Icon</th><th>Type</th><th>Title</th><th>Message</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody>${updates.map(function(up, i) {
+            var typeLabel = up.type === "update-info" ? "Info" : up.type === "update-warning" ? "Warning" : "Success";
+            var typeBg = up.type === "update-info" ? "#e8eaf6;color:#303f9f" : up.type === "update-warning" ? "#fff3cd;color:#856404" : "#d4edda;color:#155724";
+            return `<tr>
+                <td>${i+1}</td>
+                <td style="font-size:20px;text-align:center;">${up.icon}</td>
+                <td><span class="badge" style="background:${typeBg};">${typeLabel}</span></td>
+                <td><strong>${up.title}</strong></td>
+                <td style="font-size:12px;color:var(--muted);max-width:220px;">${up.text.replace(/<[^>]+>/g,"").substring(0,80)}${up.text.length>80?"...":""}</td>
+                <td style="font-size:12px;white-space:nowrap;">${up.date}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline" onclick="editUpdate(${i})" style="margin-right:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> Edit</button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteUpdate(${i})"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+                </td>
+            </tr>`;
+        }).join("")}</tbody></table>`;
+}
+
+function openAddUpdate() {
+    document.getElementById("editUpdateIdx").value = -1;
+    document.getElementById("addUpdateTitle").textContent = "Add New Update";
+    document.getElementById("uTitle").value = "";
+    document.getElementById("uText").value = "";
+    document.getElementById("uType").value = "update-info";
+    document.getElementById("uIcon").value = "📅";
+    openOverlay("overlayAddUpdate");
+}
+
+function editUpdate(idx) {
+    var up = updates[idx];
+    document.getElementById("editUpdateIdx").value = idx;
+    document.getElementById("addUpdateTitle").textContent = "Edit Update";
+    document.getElementById("uTitle").value = up.title;
+    document.getElementById("uText").value = up.text.replace(/<strong>/g,"").replace(/<\/strong>/g,"");
+    document.getElementById("uType").value = up.type;
+    document.getElementById("uIcon").value = up.icon;
+    openOverlay("overlayAddUpdate");
+}
+
+function saveUpdate() {
+    var idx   = parseInt(document.getElementById("editUpdateIdx").value);
+    var title = document.getElementById("uTitle").value.trim();
+    var text  = document.getElementById("uText").value.trim();
+    var type  = document.getElementById("uType").value;
+    var icon  = document.getElementById("uIcon").value.trim() || "📢";
+    if (!title || !text) { showToast("Title and message are required.", "error"); return; }
+    var today = new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+    if (idx === -1) {
+        updates.unshift({ id: nextUpdateId++, icon, type, title, text, date: today });
+        showToast("Update added!", "success");
+    } else {
+        updates[idx] = { ...updates[idx], icon, type, title, text };
+        showToast("Update saved!", "info");
+    }
+    saveData();
+    closeOverlay("overlayAddUpdate");
+    renderAdminUpdates();
+}
+
+function deleteUpdate(idx) {
+    updates.splice(idx, 1);
+    saveData();
+    renderAdminUpdates();
+    showToast("Update deleted.", "info");
+}
+
+function addDays(dateStr, days) {
+    var d = new Date(dateStr);
+    d.setDate(d.getDate() + days);
+    return d.toISOString().split("T")[0];
+}
+
+function todayStr() {
+    return new Date().toISOString().split("T")[0];
+}
+
+function openOverlay(id) {
+    document.getElementById(id).classList.add("open");
+}
+
+function closeOverlay(id) {
+    document.getElementById(id).classList.remove("open");
+}
+
+function showToast(msg, type) {
+    var wrap = document.getElementById("toastWrap");
+    var t = document.createElement("div");
+    t.className = "toast " + (type || "info");
+    t.innerHTML = msg;
+    wrap.appendChild(t);
+    setTimeout(function() { t.remove(); }, 3500);
+}
+
+// Close overlay on Escape key
+document.addEventListener("keydown", function(e) {
+    if (e.key === "Escape") {
+        document.querySelectorAll(".overlay.open").forEach(function(o) {
+            o.classList.remove("open");
+        });
+    }
+});
+</script>
+</body>
+</html>
